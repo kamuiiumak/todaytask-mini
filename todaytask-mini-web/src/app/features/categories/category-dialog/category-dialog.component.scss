@@ -1,0 +1,30 @@
+.category-dialog {
+  &__content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: min(420px, 82vw);
+    padding-top: 0.5rem;
+  }
+
+  &__field {
+    width: 100%;
+  }
+
+  &__alert {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    background-color: var(--mat-sys-error-container, #ffdad6);
+    color: var(--mat-sys-on-error-container, #93000a);
+    font-size: 0.875rem;
+  }
+
+  &__spinner {
+    display: inline-block;
+    margin-right: 0.4rem;
+    vertical-align: middle;
+  }
+}

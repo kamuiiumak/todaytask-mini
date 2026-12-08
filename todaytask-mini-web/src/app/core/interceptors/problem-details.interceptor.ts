@@ -1,0 +1,98 @@
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { catchError, throwError } from 'rxjs';
+import { ProblemDetails } from '../models/common.model';
+
+/**
+ * ใช้กำหนดใน HttpContext เมื่อต้องการปิดการแสดง MatSnackBar อัตโนมัติจาก interceptor
+ */
+export const SKIP_ERROR_SNACKBAR = new HttpContextToken<boolean>(() => false);
+
+function isProblemDetails(value: unknown): value is Partial<ProblemDetails> {
+  return typeof value === 'object' && value !== null;
+}
+
+function hasFieldErrors(problem: Partial<ProblemDetails>): boolean {
+  if (!problem.errors || typeof problem.errors !== 'object') {
+    return false;
+  }
+  return Object.values(problem.errors).some((messages) => Array.isArray(messages) && messages.length > 0);
+}
+
+function firstFieldErrorMessage(problem: Partial<ProblemDetails>): string | undefined {
+  if (!problem.errors || typeof problem.errors !== 'object') {
+    return undefined;
+  }
+  for (const messages of Object.values(problem.errors)) {
+    const first = messages?.[0]?.trim();
+    if (first) {
+      return first;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * แปลง HttpErrorResponse (RFC 7807 / ProblemDetails) เป็นข้อความภาษาไทยที่พร้อมแสดงให้ผู้ใช้
+ */
+export function extractProblemMessage(error: HttpErrorResponse): string {
+  if (error.status === 0) {
+    return 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบการเชื่อมต่อ';
+  }
+
+  if (isProblemDetails(error.error)) {
+    const detail = error.error.detail?.trim();
+    if (detail) {
+      return detail;
+    }
+
+    const fieldError = firstFieldErrorMessage(error.error);
+    if (fieldError) {
+      return fieldError;
+    }
+
+    const title = error.error.title?.trim();
+    if (title) {
+      return title;
+    }
+  }
+
+  switch (error.status) {
+    case 400:
+      return 'ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง';
+    case 404:
+      return 'ไม่พบข้อมูลที่ต้องการ';
+    case 409:
+      return 'ไม่สามารถดำเนินการได้เนื่องจากขัดกับกฎของระบบ';
+    default:
+      return error.status >= 500
+        ? 'เกิดข้อผิดพลาดจากระบบ กรุณาลองใหม่อีกครั้ง'
+        : 'เกิดข้อผิดพลาดในการเชื่อมต่อระบบ';
+  }
+}
+
+/**
+ * HTTP Interceptor แปลง ProblemDetails เป็นข้อความแจ้งเตือนผ่าน MatSnackBar
+ * ยกเว้น error ระดับฟิลด์ (400/409 ที่มี errors) ที่ฟอร์มรับไปแสดงใต้ช่องกรอกเอง
+ */
+export const problemDetailsInterceptor: HttpInterceptorFn = (req, next) => {
+  const snackBar = inject(MatSnackBar);
+
+  return next(req).pipe(
+    catchError((error: unknown) => {
+      if (error instanceof HttpErrorResponse && !req.context.get(SKIP_ERROR_SNACKBAR)) {
+        const isInlineFormError =
+          (error.status === 400 || error.status === 409) &&
+          isProblemDetails(error.error) &&
+          hasFieldErrors(error.error);
+
+        if (!isInlineFormError) {
+          snackBar.open(extractProblemMessage(error), 'ปิด', { duration: 4000 });
+        }
+      }
+
+      return throwError(() => error);
+    }),
+  );
+};

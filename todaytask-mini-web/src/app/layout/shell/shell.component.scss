@@ -1,0 +1,46 @@
+.shell {
+  height: 100dvh;
+  background-color: var(--mat-sys-background, #faf9fd);
+
+  &__sidenav {
+    width: 260px;
+    border-right: 1px solid var(--mat-sys-outline-variant, #c4c6d0);
+    background-color: var(--mat-sys-surface-container-low, #f4f3f7);
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+
+  &__toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    gap: 0.5rem;
+    background-color: var(--mat-sys-surface, #faf9fd);
+    border-bottom: 1px solid var(--mat-sys-outline-variant, #c4c6d0);
+  }
+
+  &__toolbar-title {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  &__content {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 1.5rem;
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .shell__content {
+    padding: 1rem;
+  }
+}

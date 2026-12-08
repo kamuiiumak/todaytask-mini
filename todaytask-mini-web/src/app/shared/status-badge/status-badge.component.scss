@@ -1,0 +1,31 @@
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+
+  &--info {
+    background-color: #e0f2fe;
+    color: #0369a1;
+  }
+
+  &--success {
+    background-color: #dcfce7;
+    color: #15803d;
+  }
+
+  &--warning {
+    background-color: #fef3c7;
+    color: #b45309;
+  }
+
+  &--neutral {
+    background-color: #f1f5f9;
+    color: #475569;
+  }
+}

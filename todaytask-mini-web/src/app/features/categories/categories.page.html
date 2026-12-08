@@ -1,0 +1,109 @@
+<section class="categories-page">
+  <header class="categories-page__header">
+    <div>
+      <h1 class="categories-page__title">หมวดหมู่งาน</h1>
+      <p class="categories-page__subtitle">
+        จัดการหมวดหมู่ เปิด/ปิดการใช้งาน และลบหมวดหมู่ที่ยังไม่มีงานใช้งาน
+      </p>
+    </div>
+
+    <button mat-flat-button type="button" (click)="openCreateDialog()">
+      <mat-icon aria-hidden="true">add</mat-icon>
+      <span>เพิ่มหมวดหมู่</span>
+    </button>
+  </header>
+
+  @if (loading()) {
+    <div class="categories-page__state" role="status" aria-live="polite">
+      <mat-spinner diameter="40" />
+      <p>กำลังโหลดข้อมูลหมวดหมู่...</p>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="categories-page__error" role="alert">
+      <mat-icon class="categories-page__error-icon" aria-hidden="true">error_outline</mat-icon>
+      <h3>เกิดข้อผิดพลาด</h3>
+      <p>{{ errorMessage() }}</p>
+      <button mat-stroked-button type="button" (click)="loadCategories()">
+        <mat-icon aria-hidden="true">refresh</mat-icon>
+        <span>ลองใหม่</span>
+      </button>
+    </div>
+  } @else if (categories().length === 0) {
+    <app-empty-state
+      icon="category"
+      title="ยังไม่มีหมวดหมู่งาน"
+      description="เริ่มต้นสร้างหมวดหมู่แรกเพื่อใช้จัดกลุ่มงาน"
+      actionLabel="เพิ่มหมวดหมู่"
+      actionIcon="add"
+      (actionClick)="openCreateDialog()"
+    />
+  } @else {
+    <div class="categories-page__table-wrapper">
+      <table mat-table [dataSource]="categories()" class="categories-page__table">
+        <ng-container matColumnDef="nameTh">
+          <th mat-header-cell *matHeaderCellDef>ชื่อไทย</th>
+          <td mat-cell *matCellDef="let category">{{ category.nameTh }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="nameEn">
+          <th mat-header-cell *matHeaderCellDef>ชื่ออังกฤษ</th>
+          <td mat-cell *matCellDef="let category">{{ category.nameEn }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="taskCount">
+          <th mat-header-cell *matHeaderCellDef class="categories-page__num-col">
+            จำนวนงานที่ใช้
+          </th>
+          <td mat-cell *matCellDef="let category" class="categories-page__num-col">
+            {{ category.taskCount }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="isActive">
+          <th mat-header-cell *matHeaderCellDef class="categories-page__center-col">
+            เปิดใช้งาน
+          </th>
+          <td mat-cell *matCellDef="let category" class="categories-page__center-col">
+            <mat-slide-toggle
+              [checked]="category.isActive"
+              [disabled]="isToggling(category.id)"
+              [attr.aria-label]="'เปิด/ปิดใช้งานหมวดหมู่ ' + category.nameTh"
+              (change)="onToggleActive(category, $event)"
+            />
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="categories-page__actions-col">จัดการ</th>
+          <td mat-cell *matCellDef="let category" class="categories-page__actions-col">
+            <button
+              mat-icon-button
+              type="button"
+              [attr.aria-label]="'แก้ไขหมวดหมู่ ' + category.nameTh"
+              matTooltip="แก้ไข"
+              (click)="openEditDialog(category)"
+            >
+              <mat-icon>edit</mat-icon>
+            </button>
+
+            @if (canDelete(category)) {
+              <button
+                mat-icon-button
+                type="button"
+                class="categories-page__delete-btn"
+                [attr.aria-label]="'ลบหมวดหมู่ ' + category.nameTh"
+                matTooltip="ลบ"
+                (click)="confirmDelete(category)"
+              >
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            }
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+      </table>
+    </div>
+  }
+</section>

@@ -1,0 +1,212 @@
+<section class="tasks-page">
+  <header class="tasks-page__header">
+    <h1 class="tasks-page__title">งานทั้งหมด</h1>
+    <p class="tasks-page__subtitle">ค้นหา กรอง และติดตามงานทั้งหมดในระบบ</p>
+  </header>
+
+  <div class="summary-grid" role="group" aria-label="สรุปจำนวนงานตามสถานะ">
+    @for (card of summaryCards(); track card.status) {
+      <button
+        type="button"
+        class="summary-card"
+        [class]="'summary-card summary-card--' + card.tone"
+        [class.summary-card--active]="filters().status === card.status"
+        [attr.data-status]="card.status"
+        [attr.aria-pressed]="filters().status === card.status"
+        (click)="onCardClick(card.status)"
+      >
+        <span class="summary-card__label">{{ card.label }}</span>
+        <span class="summary-card__count">{{ card.count }}</span>
+      </button>
+    }
+  </div>
+
+  <div class="filter-bar">
+    <mat-form-field appearance="outline" class="filter-bar__search" subscriptSizing="dynamic">
+      <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+      <mat-label>ค้นหาชื่องาน</mat-label>
+      <input
+        matInput
+        [formControl]="searchControl"
+        placeholder="พิมพ์คำค้นหา..."
+        autocomplete="off"
+      />
+      @if (searchControl.value) {
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          aria-label="ล้างคำค้นหา"
+          (click)="clearSearch()"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filter-bar__select" subscriptSizing="dynamic">
+      <mat-label>เดือน</mat-label>
+      <mat-select [value]="filters().month" (selectionChange)="onMonthChange($event.value)">
+        <mat-option value="">ทุกเดือน</mat-option>
+        @for (option of monthOptions(); track option.value) {
+          <mat-option [value]="option.value">{{ option.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filter-bar__select" subscriptSizing="dynamic">
+      <mat-label>สถานะ</mat-label>
+      <mat-select [value]="filters().status" (selectionChange)="onStatusChange($event.value)">
+        <mat-option value="">ทุกสถานะ</mat-option>
+        @for (option of statusOptions; track option.status) {
+          <mat-option [value]="option.status">{{ option.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filter-bar__select" subscriptSizing="dynamic">
+      <mat-label>โครงการ</mat-label>
+      <mat-select [value]="filters().projectId" (selectionChange)="onProjectChange($event.value)">
+        <mat-option value="">ทุกโครงการ</mat-option>
+        @for (project of projects(); track project.id) {
+          <mat-option [value]="project.id">{{ project.code }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (hasFilters()) {
+      <button mat-stroked-button type="button" class="filter-bar__clear" (click)="clearFilters()">
+        <mat-icon aria-hidden="true">clear_all</mat-icon>
+        <span>ล้างตัวกรอง</span>
+      </button>
+    }
+  </div>
+
+  @if (viewStatus() === 'loading') {
+    <div class="tasks-page__state" role="status" aria-live="polite">
+      <mat-spinner diameter="40" />
+      <p>กำลังโหลดรายการงาน...</p>
+    </div>
+  } @else if (viewStatus() === 'error') {
+    <div class="tasks-page__error" role="alert">
+      <mat-icon class="tasks-page__error-icon" aria-hidden="true">error_outline</mat-icon>
+      <h3>เกิดข้อผิดพลาด</h3>
+      <p>ไม่สามารถโหลดรายการงานได้ กรุณาลองใหม่อีกครั้ง</p>
+      <button mat-stroked-button type="button" (click)="reload()">
+        <mat-icon aria-hidden="true">refresh</mat-icon>
+        <span>ลองใหม่</span>
+      </button>
+    </div>
+  } @else if (items().length === 0) {
+    @if (hasFilters()) {
+      <app-empty-state
+        icon="filter_list_off"
+        title="ไม่พบงานที่ตรงกับตัวกรอง"
+        description="ลองปรับคำค้นหาหรือล้างตัวกรองเพื่อดูรายการทั้งหมด"
+        actionLabel="ล้างตัวกรอง"
+        actionIcon="clear_all"
+        (actionClick)="clearFilters()"
+      />
+    } @else {
+      <app-empty-state
+        icon="checklist"
+        title="ยังไม่มีรายการงานในระบบ"
+        description="เมื่อมีการเพิ่มงาน รายการทั้งหมดจะแสดงในหน้านี้"
+      />
+    }
+  } @else {
+    <div class="tasks-page__table-card">
+      <div class="tasks-page__table-wrapper">
+        <table
+          mat-table
+          [dataSource]="items()"
+          matSort
+          [matSortActive]="filters().sort"
+          [matSortDirection]="filters().order"
+          matSortDisableClear="true"
+          (matSortChange)="onSortChange($event)"
+          class="tasks-page__table"
+        >
+          <ng-container matColumnDef="taskDate">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header="taskDate">วันที่</th>
+            <td mat-cell *matCellDef="let task" class="tasks-page__date-cell">
+              {{ formatDate(task.taskDate) }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="title">
+            <th mat-header-cell *matHeaderCellDef>ชื่องาน</th>
+            <td mat-cell *matCellDef="let task" class="tasks-page__title-cell">
+              {{ task.title }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="project">
+            <th mat-header-cell *matHeaderCellDef>โครงการ</th>
+            <td mat-cell *matCellDef="let task">
+              <span class="tasks-page__project">
+                @if (task.project.color) {
+                  <span
+                    class="tasks-page__project-dot"
+                    [style.background-color]="task.project.color"
+                    aria-hidden="true"
+                  ></span>
+                }
+                <span>{{ task.project.code || '-' }}</span>
+              </span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="category">
+            <th mat-header-cell *matHeaderCellDef>หมวดหมู่</th>
+            <td mat-cell *matCellDef="let task">{{ task.category.nameTh || '-' }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="duration">
+            <th
+              mat-header-cell
+              *matHeaderCellDef
+              mat-sort-header="duration"
+              arrowPosition="before"
+              class="tasks-page__num-col"
+            >
+              ชั่วโมง
+            </th>
+            <td mat-cell *matCellDef="let task" class="tasks-page__num-col">
+              @if (task.duration > 0) {
+                {{ task.duration | number: '1.0-2' }} ชม.
+              } @else {
+                -
+              }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>สถานะ</th>
+            <td mat-cell *matCellDef="let task">
+              <app-status-badge [status]="task.status" />
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        </table>
+      </div>
+
+      <footer class="tasks-page__footer">
+        <div class="tasks-page__total-hours">
+          ชั่วโมงรวม <strong>{{ totalHours() | number: '1.0-2' }} ชม.</strong>
+        </div>
+
+        <mat-paginator
+          [length]="totalItems()"
+          [pageSize]="pageSize"
+          [pageIndex]="filters().page - 1"
+          [hidePageSize]="true"
+          showFirstLastButtons
+          (page)="onPageChange($event)"
+        />
+      </footer>
+    </div>
+  }
+</section>

@@ -1,0 +1,135 @@
+<section class="projects-page">
+  <header class="projects-page__header">
+    <div>
+      <h1 class="projects-page__title">จัดการโครงการ</h1>
+      <p class="projects-page__subtitle">จัดการรหัสโครงการ สีประจำโครงการ และติดตามชั่วโมงงานรวม</p>
+    </div>
+
+    <button mat-flat-button type="button" (click)="openCreateDialog()">
+      <mat-icon aria-hidden="true">add</mat-icon>
+      <span>เพิ่มโครงการ</span>
+    </button>
+  </header>
+
+  <div class="projects-page__filters">
+    <mat-button-toggle-group
+      [value]="selectedStatus()"
+      (change)="onStatusFilterChange($event.value)"
+      aria-label="กรองตามสถานะโครงการ"
+    >
+      <mat-button-toggle value="">ทั้งหมด</mat-button-toggle>
+      @for (option of statusOptions; track option.value) {
+        <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
+
+  @if (loading()) {
+    <div class="projects-page__state" role="status" aria-live="polite">
+      <mat-spinner diameter="40" />
+      <p>กำลังโหลดข้อมูลโครงการ...</p>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="projects-page__error" role="alert">
+      <mat-icon class="projects-page__error-icon" aria-hidden="true">error_outline</mat-icon>
+      <h3>เกิดข้อผิดพลาด</h3>
+      <p>{{ errorMessage() }}</p>
+      <button mat-stroked-button type="button" (click)="loadProjects()">
+        <mat-icon aria-hidden="true">refresh</mat-icon>
+        <span>ลองใหม่</span>
+      </button>
+    </div>
+  } @else if (projects().length === 0) {
+    @if (selectedStatus() !== '') {
+      <app-empty-state
+        icon="filter_list_off"
+        title="ไม่พบโครงการในสถานะที่เลือก"
+        description="ลองเปลี่ยนตัวกรองสถานะหรือเพิ่มโครงการใหม่"
+        actionLabel="แสดงโครงการทั้งหมด"
+        actionIcon="clear_all"
+        (actionClick)="onStatusFilterChange('')"
+      />
+    } @else {
+      <app-empty-state
+        icon="folder_open"
+        title="ยังไม่มีโครงการในระบบ"
+        description="เริ่มต้นสร้างโครงการแรกของคุณเพื่อใช้จัดหมวดหมู่งาน"
+        actionLabel="เพิ่มโครงการ"
+        actionIcon="add"
+        (actionClick)="openCreateDialog()"
+      />
+    }
+  } @else {
+    <div class="projects-page__table-wrapper">
+      <table mat-table [dataSource]="projects()" class="projects-page__table">
+        <ng-container matColumnDef="color">
+          <th mat-header-cell *matHeaderCellDef>สี</th>
+          <td mat-cell *matCellDef="let project">
+            <span
+              class="projects-page__color-dot"
+              [style.background-color]="project.color"
+              [matTooltip]="project.color"
+              [attr.aria-label]="'สีโครงการ ' + project.color"
+            ></span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="code">
+          <th mat-header-cell *matHeaderCellDef>รหัส</th>
+          <td mat-cell *matCellDef="let project">
+            <span class="projects-page__code">{{ project.code }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>ชื่อ</th>
+          <td mat-cell *matCellDef="let project">{{ project.name }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>สถานะ</th>
+          <td mat-cell *matCellDef="let project">
+            <span
+              class="projects-page__status"
+              [class]="'projects-page__status projects-page__status--' + getStatusMeta(project.status).tone"
+            >
+              {{ getStatusMeta(project.status).label }}
+            </span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="taskCount">
+          <th mat-header-cell *matHeaderCellDef class="projects-page__num-col">จำนวนงาน</th>
+          <td mat-cell *matCellDef="let project" class="projects-page__num-col">
+            {{ project.taskCount }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="totalHours">
+          <th mat-header-cell *matHeaderCellDef class="projects-page__num-col">ชั่วโมงรวม</th>
+          <td mat-cell *matCellDef="let project" class="projects-page__num-col">
+            {{ project.totalHours | number: '1.0-2' }} ชม.
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="projects-page__actions-col">จัดการ</th>
+          <td mat-cell *matCellDef="let project" class="projects-page__actions-col">
+            <button
+              mat-icon-button
+              type="button"
+              [attr.aria-label]="'แก้ไขโครงการ ' + project.code"
+              matTooltip="แก้ไขโครงการ"
+              (click)="openEditDialog(project)"
+            >
+              <mat-icon>edit</mat-icon>
+            </button>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+      </table>
+    </div>
+  }
+</section>

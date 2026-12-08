@@ -1,0 +1,58 @@
+<h2 mat-dialog-title class="delete-dialog__title">
+  <mat-icon class="delete-dialog__icon" aria-hidden="true">delete_outline</mat-icon>
+  <span>ลบงาน</span>
+</h2>
+
+<form [formGroup]="form" (ngSubmit)="onSubmit()">
+  <mat-dialog-content class="delete-dialog__content">
+    <p class="delete-dialog__task-name">{{ data.task.title }}</p>
+    <p class="delete-dialog__note">
+      งานที่ลบจะถูกซ่อนออกจากทุกรายการและไม่ถูกนับในชั่วโมงรวม (Soft delete) กรุณาระบุเหตุผลประกอบ
+    </p>
+
+    @if (submitError()) {
+      <div class="delete-dialog__alert" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ submitError() }}</span>
+      </div>
+    }
+
+    <mat-form-field appearance="outline" class="delete-dialog__field">
+      <mat-label>เหตุผลในการลบงาน</mat-label>
+      <textarea
+        matInput
+        formControlName="reason"
+        rows="3"
+        placeholder="ระบุเหตุผลอย่างน้อย 10 ตัวอักษร"
+      ></textarea>
+      <mat-hint>
+        {{ trimmedLength() }} / {{ minReasonChars }} ตัวอักษรขั้นต่ำ
+      </mat-hint>
+
+      @if (form.controls.reason.hasError('required')) {
+        <mat-error>กรุณาระบุเหตุผลในการลบงาน</mat-error>
+      } @else if (form.controls.reason.hasError('minlength')) {
+        <mat-error>กรุณาระบุเหตุผลอย่างน้อย {{ minReasonChars }} ตัวอักษร</mat-error>
+      } @else if (form.controls.reason.errors?.['serverError']) {
+        <mat-error>{{ form.controls.reason.errors?.['serverError'] }}</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [disabled]="saving()" [mat-dialog-close]="undefined">
+      ยกเลิก
+    </button>
+    <button
+      mat-flat-button
+      type="submit"
+      class="delete-dialog__confirm"
+      [disabled]="saving()"
+    >
+      @if (saving()) {
+        <mat-spinner diameter="18" class="delete-dialog__spinner" />
+      }
+      <span>ยืนยันลบงาน</span>
+    </button>
+  </mat-dialog-actions>
+</form>

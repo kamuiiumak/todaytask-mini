@@ -1,0 +1,22 @@
+<div class="empty-state" role="status">
+  <div class="empty-state__icon-wrapper" aria-hidden="true">
+    <mat-icon class="empty-state__icon">{{ icon() }}</mat-icon>
+  </div>
+
+  <h3 class="empty-state__title">{{ title() }}</h3>
+
+  @if (description()) {
+    <p class="empty-state__description">{{ description() }}</p>
+  }
+
+  @if (actionLabel()) {
+    <button mat-flat-button type="button" class="empty-state__action" (click)="actionClick.emit()">
+      @if (actionIcon()) {
+        <mat-icon>{{ actionIcon() }}</mat-icon>
+      }
+      <span>{{ actionLabel() }}</span>
+    </button>
+  }
+
+  <ng-content />
+</div>

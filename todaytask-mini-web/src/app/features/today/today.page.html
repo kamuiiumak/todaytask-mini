@@ -1,0 +1,148 @@
+<section class="today-page">
+  <header class="today-page__header">
+    <h1 class="today-page__title">วันนี้</h1>
+  </header>
+
+  <nav class="date-nav" aria-label="เลือกวันที่">
+    <button mat-icon-button type="button" class="date-nav__prev" aria-label="วันก่อนหน้า" matTooltip="วันก่อนหน้า"
+      (click)="goToPreviousDay()">
+      <mat-icon>chevron_left</mat-icon>
+    </button>
+
+    <div class="date-nav__label" aria-live="polite">
+      <span class="date-nav__date">{{ displayDate() }}</span>
+    </div>
+
+    <button mat-icon-button type="button" class="date-nav__next" aria-label="วันถัดไป" matTooltip="วันถัดไป"
+      (click)="goToNextDay()">
+      <mat-icon>chevron_right</mat-icon>
+    </button>
+
+    <button mat-stroked-button type="button" class="date-nav__today" [disabled]="isToday()" (click)="goToToday()">
+      วันนี้
+    </button>
+  </nav>
+
+  @if (status() === 'loading') {
+  <div class="today-page__state" role="status" aria-live="polite">
+    <mat-spinner diameter="40" />
+    <p>กำลังโหลดงานประจำวัน...</p>
+  </div>
+  } @else if (status() === 'error') {
+  <div class="today-page__error" role="alert">
+    <mat-icon class="today-page__error-icon" aria-hidden="true">error_outline</mat-icon>
+    <h3>เกิดข้อผิดพลาด</h3>
+    <p>ไม่สามารถโหลดงานประจำวันได้ กรุณาลองใหม่อีกครั้ง</p>
+    <button mat-stroked-button type="button" (click)="reload()">
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      <span>ลองใหม่</span>
+    </button>
+  </div>
+  } @else {
+  <div class="summary" [class.summary--warning]="summary().overSoftLimit">
+    <div class="progress-ring" [class.progress-ring--warning]="summary().overSoftLimit" role="progressbar"
+      aria-label="ความคืบหน้างานประจำวัน" aria-valuemin="0" aria-valuemax="100"
+      [attr.aria-valuenow]="summary().percent">
+      <svg class="progress-ring__svg" viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="progress-ring__track" cx="60" cy="60" [attr.r]="ringRadius" />
+        <circle class="progress-ring__value" cx="60" cy="60" [attr.r]="ringRadius"
+          [attr.stroke-dasharray]="ringCircumference" [attr.stroke-dashoffset]="ringOffset()" />
+      </svg>
+      <span class="progress-ring__label">{{ summary().percent }}%</span>
+    </div>
+
+    <div class="summary__text">
+      <p class="summary__tasks">
+        ปิดงานแล้ว {{ summary().completedCount }} จากทั้งหมด {{ summary().totalCount }} รายการ
+      </p>
+      <p class="summary__hours" [class.summary__hours--warning]="summary().overSoftLimit">
+        ชั่วโมงรวม {{ summary().totalHours | number: '1.0-2' }} / {{ softLimit }} ชม.
+      </p>
+      @if (summary().overSoftLimit) {
+      <p class="summary__warning" role="status">
+        <mat-icon aria-hidden="true">warning_amber</mat-icon>
+        <span>ชั่วโมงรวมวันนี้เกิน {{ softLimit }} ชม.</span>
+      </p>
+      }
+    </div>
+  </div>
+
+  @if (groups().length === 0) {
+  <app-empty-state icon="today" [title]="isToday() ? 'ยังไม่มีงานในวันนี้ กด + เพื่อเพิ่มงาน' : 'ไม่มีงานในวันที่เลือก'"
+    description="เมื่อเพิ่มงาน รายการจะแสดงที่นี่โดยจัดกลุ่มตามโครงการ" actionLabel="เพิ่มงาน" actionIcon="add"
+    (actionClick)="openCreateDialog()" />
+  } @else {
+  <div class="project-groups">
+    @for (group of groups(); track group.key) {
+    <section class="project-group" [attr.data-project]="group.code">
+      <header class="project-group__header">
+        <span class="project-group__dot" [style.background-color]="group.color" aria-hidden="true"></span>
+        <span class="project-group__code">{{ group.code }}</span>
+        @if (group.name) {
+        <span class="project-group__name">{{ group.name }}</span>
+        }
+        <span class="project-group__meta">
+          {{ group.tasks.length }} รายการ · {{ group.totalHours | number: '1.0-2' }} ชม.
+        </span>
+      </header>
+
+      <ul class="task-list">
+        @for (task of group.tasks; track task.id) {
+        <li class="task-item" [class.task-item--done]="task.status === 'completed'">
+          <mat-checkbox class="task-item__check" [disabled]="!canEdit(task)" [checked]="task.status === 'completed'"
+            [attr.aria-label]="'ปิดงาน ' + task.title" (change)="onCompleteCheckboxChange(task, $event)" />
+
+          <div class="task-item__main">
+            <span class="task-item__title">{{ task.title }}</span>
+            <span class="task-item__sub">
+              @if (task.category.nameTh) {
+              <span class="task-item__category">{{ task.category.nameTh }}</span>
+              }
+              <app-status-badge [status]="task.status" />
+            </span>
+          </div>
+
+          <span class="task-item__hours">
+            @if (task.duration > 0) {
+            {{ task.duration | number: '1.0-2' }} ชม.
+            } @else {
+            -
+            }
+          </span>
+
+          <div class="task-item__actions">
+            <!-- ปุ่ม 3 จุดแนวตั้ง (⋮) กดแล้วเปิดเมนู #taskMenu -->
+            <button mat-icon-button type="button" class="task-item__menu-btn" [matMenuTriggerFor]="taskMenu"
+              [attr.aria-label]="'เมนูจัดการงาน ' + task.title" matTooltip="เมนูเพิ่มเติม">
+              <mat-icon>more_vert</mat-icon>
+            </button>
+
+            <!-- กล่องเมนูที่จะเด้งลงมาเมื่อกดปุ่ม ⋮ -->
+            <mat-menu #taskMenu="matMenu">
+              @if (canEdit(task)) {
+              <button mat-menu-item type="button" class="task-item__edit" (click)="onEditTask(task)">
+                <mat-icon>edit</mat-icon>
+                <span>แก้ไข</span>
+              </button>
+              }
+
+              <button mat-menu-item type="button" class="task-item__delete" (click)="onDeleteTask(task)">
+                <mat-icon>delete_outline</mat-icon>
+                <span>ลบ</span>
+              </button>
+            </mat-menu>
+          </div>
+        </li>
+        }
+      </ul>
+    </section>
+    }
+  </div>
+  }
+  }
+
+  <button mat-fab type="button" class="today-page__fab" aria-label="เพิ่มงานใหม่" matTooltip="เพิ่มงานใหม่"
+    (click)="openCreateDialog()">
+    <mat-icon>add</mat-icon>
+  </button>
+</section>

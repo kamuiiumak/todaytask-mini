@@ -1,0 +1,48 @@
+<h2 mat-dialog-title>{{ isEdit ? 'แก้ไขหมวดหมู่' : 'เพิ่มหมวดหมู่' }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="onSubmit()">
+  <mat-dialog-content class="category-dialog__content">
+    @if (submitError()) {
+      <div class="category-dialog__alert" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ submitError() }}</span>
+      </div>
+    }
+
+    <mat-form-field appearance="outline" class="category-dialog__field">
+      <mat-label>ชื่อหมวดหมู่ (ภาษาไทย)</mat-label>
+      <input matInput formControlName="nameTh" placeholder="เช่น ประชุม" autocomplete="off" />
+      @if (form.controls.nameTh.hasError('required')) {
+        <mat-error>กรุณาระบุชื่อหมวดหมู่ภาษาไทย</mat-error>
+      } @else if (form.controls.nameTh.hasError('maxlength')) {
+        <mat-error>ชื่อต้องไม่เกิน 100 ตัวอักษร</mat-error>
+      } @else if (form.controls.nameTh.errors?.['serverError']) {
+        <mat-error>{{ form.controls.nameTh.errors?.['serverError'] }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="category-dialog__field">
+      <mat-label>ชื่อหมวดหมู่ (ภาษาอังกฤษ)</mat-label>
+      <input matInput formControlName="nameEn" placeholder="e.g. Meeting" autocomplete="off" />
+      @if (form.controls.nameEn.hasError('required')) {
+        <mat-error>กรุณาระบุชื่อหมวดหมู่ภาษาอังกฤษ</mat-error>
+      } @else if (form.controls.nameEn.hasError('maxlength')) {
+        <mat-error>ชื่อต้องไม่เกิน 100 ตัวอักษร</mat-error>
+      } @else if (form.controls.nameEn.errors?.['serverError']) {
+        <mat-error>{{ form.controls.nameEn.errors?.['serverError'] }}</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [disabled]="saving()" [mat-dialog-close]="undefined">
+      ยกเลิก
+    </button>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      @if (saving()) {
+        <mat-spinner diameter="18" class="category-dialog__spinner" />
+      }
+      <span>{{ isEdit ? 'บันทึกการแก้ไข' : 'เพิ่มหมวดหมู่' }}</span>
+    </button>
+  </mat-dialog-actions>
+</form>

@@ -1,0 +1,23 @@
+<h2 mat-dialog-title class="confirm-dialog__title">
+  @if (data.icon) {
+    <mat-icon [class.confirm-dialog__icon--warn]="data.destructive">{{ data.icon }}</mat-icon>
+  }
+  <span>{{ data.title }}</span>
+</h2>
+
+<mat-dialog-content class="confirm-dialog__content">
+  <p>{{ data.message }}</p>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button [mat-dialog-close]="false">
+    {{ data.cancelText ?? 'ยกเลิก' }}
+  </button>
+  <button
+    mat-flat-button
+    [class.confirm-dialog__confirm--warn]="data.destructive"
+    [mat-dialog-close]="true"
+  >
+    {{ data.confirmText ?? 'ยืนยัน' }}
+  </button>
+</mat-dialog-actions>

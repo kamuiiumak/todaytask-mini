@@ -1,0 +1,92 @@
+<h2 mat-dialog-title>{{ isEdit ? 'แก้ไขโครงการ' : 'เพิ่มโครงการ' }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="onSubmit()">
+  <mat-dialog-content class="project-dialog__content">
+    @if (submitError()) {
+      <div class="project-dialog__alert" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ submitError() }}</span>
+      </div>
+    }
+
+    <mat-form-field appearance="outline" class="project-dialog__field">
+      <mat-label>รหัสโครงการ</mat-label>
+      <input
+        matInput
+        formControlName="code"
+        [maxlength]="maxCodeLength"
+        placeholder="เช่น BT-HRMS"
+        autocomplete="off"
+        (input)="onCodeInput($event)"
+      />
+      <mat-hint>ตัวพิมพ์ใหญ่ A-Z, ตัวเลข 0-9 หรือ - (ไม่เกิน {{ maxCodeLength }} ตัวอักษร)</mat-hint>
+
+      @if (form.controls.code.hasError('required')) {
+        <mat-error>กรุณาระบุรหัสโครงการ</mat-error>
+      } @else if (form.controls.code.hasError('maxlength')) {
+        <mat-error>รหัสโครงการต้องไม่เกิน {{ maxCodeLength }} ตัวอักษร</mat-error>
+      } @else if (form.controls.code.hasError('pattern')) {
+        <mat-error>ใช้ได้เฉพาะ A-Z, 0-9 และ - ความยาว 1-20 ตัวอักษร (P1)</mat-error>
+      } @else if (codeServerError()) {
+        <mat-error>{{ codeServerError() }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="project-dialog__field">
+      <mat-label>ชื่อโครงการ</mat-label>
+      <input matInput formControlName="name" placeholder="เช่น ระบบบริหารงานบุคคล" />
+
+      @if (form.controls.name.hasError('required')) {
+        <mat-error>กรุณาระบุชื่อโครงการ</mat-error>
+      } @else if (form.controls.name.hasError('maxlength')) {
+        <mat-error>ชื่อโครงการต้องไม่เกิน 120 ตัวอักษร</mat-error>
+      } @else if (form.controls.name.errors?.['serverError']) {
+        <mat-error>{{ form.controls.name.errors?.['serverError'] }}</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="project-dialog__color-group">
+      <span class="project-dialog__color-label">สีประจำโครงการ</span>
+      <div class="project-dialog__color-row">
+        <label class="project-dialog__native-picker" aria-label="เลือกสีโครงการ">
+          <input type="color" formControlName="color" />
+          <span class="project-dialog__hex">{{ form.controls.color.value }}</span>
+        </label>
+
+        <div class="project-dialog__swatches" role="group" aria-label="ชุดสีแนะนำ">
+          @for (color of presetColors; track color) {
+            <button
+              type="button"
+              class="project-dialog__swatch"
+              [class.project-dialog__swatch--selected]="form.controls.color.value === color"
+              [style.background-color]="color"
+              [attr.aria-label]="'เลือกสี ' + color"
+              (click)="selectPresetColor(color)"
+            ></button>
+          }
+        </div>
+      </div>
+    </div>
+
+    <mat-form-field appearance="outline" class="project-dialog__field">
+      <mat-label>สถานะ</mat-label>
+      <mat-select formControlName="status">
+        @for (option of statusOptions; track option.value) {
+          <mat-option [value]="option.value">{{ option.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [disabled]="saving()" [mat-dialog-close]="undefined">
+      ยกเลิก
+    </button>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      @if (saving()) {
+        <mat-spinner diameter="18" class="project-dialog__spinner" />
+      }
+      <span>{{ isEdit ? 'บันทึกการแก้ไข' : 'เพิ่มโครงการ' }}</span>
+    </button>
+  </mat-dialog-actions>
+</form>

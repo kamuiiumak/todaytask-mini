@@ -1,0 +1,27 @@
+# Node / Angular
+node_modules/
+.angular/
+dist/
+coverage/
+*.log
+
+# .NET / Visual Studio / Rider
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Secrets & Local Config (ห้าม commit รหัสผ่านจริง)
+.env
+.env.*
+appsettings.Development.json
+appsettings.Local.json
+
+# Local AI Workspace Settings
+AGENTS.md
+.agents/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

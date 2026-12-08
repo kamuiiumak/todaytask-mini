@@ -1,0 +1,24 @@
+<div class="sidenav">
+  <div class="sidenav__brand">
+    <mat-icon class="sidenav__brand-icon" aria-hidden="true">task_alt</mat-icon>
+    <div class="sidenav__brand-text">
+      <span class="sidenav__title">TodayTask Mini</span>
+      <span class="sidenav__subtitle">Task Tracker</span>
+    </div>
+  </div>
+
+  <mat-nav-list class="sidenav__list" aria-label="เมนูหลัก">
+    @for (item of navItems(); track item.route) {
+      <a
+        mat-list-item
+        [routerLink]="item.route"
+        routerLinkActive="sidenav__item--active"
+        class="sidenav__item"
+        (click)="itemSelect.emit()"
+      >
+        <mat-icon matListItemIcon aria-hidden="true">{{ item.icon }}</mat-icon>
+        <span matListItemTitle>{{ item.label }}</span>
+      </a>
+    }
+  </mat-nav-list>
+</div>

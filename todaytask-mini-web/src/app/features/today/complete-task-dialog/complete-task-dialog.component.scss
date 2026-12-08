@@ -1,0 +1,48 @@
+.complete-dialog {
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+  }
+
+  &__icon {
+    color: #15803d;
+  }
+
+  &__content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: min(380px, 82vw);
+    padding-top: 0.5rem;
+  }
+
+  &__task-name {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--mat-sys-on-surface, #1a1b1f);
+  }
+
+  &__field {
+    width: 100%;
+  }
+
+  &__alert {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    background-color: var(--mat-sys-error-container, #ffdad6);
+    color: var(--mat-sys-on-error-container, #93000a);
+    font-size: 0.875rem;
+  }
+
+  &__spinner {
+    display: inline-block;
+    margin-right: 0.4rem;
+    vertical-align: middle;
+  }
+}

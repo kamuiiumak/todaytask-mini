@@ -1,0 +1,30 @@
+<mat-sidenav-container class="shell">
+  <mat-sidenav
+    #drawer
+    class="shell__sidenav"
+    [mode]="isMobile() ? 'over' : 'side'"
+    [opened]="!isMobile()"
+  >
+    <app-sidenav (itemSelect)="onNavItemSelect(drawer)" />
+  </mat-sidenav>
+
+  <mat-sidenav-content class="shell__body">
+    @if (isMobile()) {
+      <mat-toolbar class="shell__toolbar">
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="เปิดเมนูนำทาง"
+          (click)="drawer.toggle()"
+        >
+          <mat-icon>menu</mat-icon>
+        </button>
+        <span class="shell__toolbar-title">TodayTask Mini</span>
+      </mat-toolbar>
+    }
+
+    <main class="shell__content">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>
