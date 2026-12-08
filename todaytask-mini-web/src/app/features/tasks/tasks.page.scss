@@ -80,7 +80,7 @@
 
   &__table {
     width: 100%;
-    min-width: 720px;
+    min-width: 820px;
   }
 
   &__date-cell {
@@ -112,6 +112,48 @@
   &__num-col {
     text-align: right;
     white-space: nowrap;
+  }
+
+  &__actions-col {
+    text-align: right;
+    white-space: nowrap;
+    width: 120px;
+  }
+
+  &__complete-btn {
+    --mat-button-filled-container-color: #16a34a;
+    --mat-button-filled-label-text-color: #ffffff;
+    --mat-button-filled-container-height: 34px;
+    --mat-button-filled-horizontal-padding: 14px;
+    --mdc-filled-button-container-color: #16a34a;
+    --mdc-filled-button-label-text-color: #ffffff;
+    --mdc-filled-button-container-height: 34px;
+    background-color: #16a34a;
+    color: #ffffff;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &:hover:not(:disabled) {
+      background-color: #15803d;
+    }
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  &__btn-spinner {
+    display: inline-block;
+    margin-right: 0.35rem;
+    --mat-progress-spinner-active-indicator-color: #ffffff;
+    --mdc-circular-progress-active-indicator-color: #ffffff;
+  }
+
+  &__closed-dash {
+    color: var(--mat-sys-on-surface-variant, #94a3b8);
   }
 
   &__footer {

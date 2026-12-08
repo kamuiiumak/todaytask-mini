@@ -7,5 +7,5 @@ export interface EnvironmentConfig {
 export const environment: EnvironmentConfig = {
   production: false,
   apiBaseUrl: '/api',
-  useMockData: true,
+  useMockData: false, // เปลี่ยนจาก true → false
 };

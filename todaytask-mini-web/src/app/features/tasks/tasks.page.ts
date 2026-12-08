@@ -3,12 +3,14 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -37,6 +39,11 @@ import { ProjectDto } from '../../core/models/project.model';
 import { TaskDto, TaskStatus, TaskSummaryDto } from '../../core/models/task.model';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 import { StatusBadgeComponent } from '../../shared/status-badge/status-badge.component';
+import {
+  CompleteTaskDialogComponent,
+  CompleteTaskDialogData,
+} from '../today/complete-task-dialog/complete-task-dialog.component';
+import { isTaskClosed } from '../today/today-view';
 import {
   buildMonthOptions,
   formatThaiShortDate,
@@ -80,12 +87,14 @@ const EMPTY_SUMMARY: TaskSummaryDto = {
     DecimalPipe,
     ReactiveFormsModule,
     MatButtonModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatPaginatorModule,
     MatProgressSpinnerModule,
     MatSelectModule,
+    MatSnackBarModule,
     MatSortModule,
     MatTableModule,
     MatTooltipModule,
@@ -101,6 +110,8 @@ export class TasksPage {
   private readonly router = inject(Router);
   private readonly taskService = inject(TaskService);
   private readonly projectService = inject(ProjectService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
 
   protected readonly pageSize = TASK_RULES.DEFAULT_PAGE_SIZE;
   protected readonly displayedColumns: readonly string[] = [
@@ -110,6 +121,7 @@ export class TasksPage {
     'category',
     'duration',
     'status',
+    'actions',
   ];
 
   protected readonly statusOptions: readonly TaskStatusMeta[] = [
@@ -122,6 +134,7 @@ export class TasksPage {
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   private readonly reloadTick = signal(0);
   private readonly lastSummary = signal<TaskSummaryDto>(EMPTY_SUMMARY);
+  private readonly completingIds = signal<ReadonlySet<string>>(new Set());
 
   protected readonly filters = toSignal(
     this.route.queryParamMap.pipe(map((params) => parseTasksQuery(params))),
@@ -305,6 +318,79 @@ export class TasksPage {
     this.reloadTick.update((tick) => tick + 1);
   }
 
+  protected canComplete(task: TaskDto): boolean {
+    return !isTaskClosed(task);
+  }
+
+  protected isCompleting(taskId: string): boolean {
+    return this.completingIds().has(taskId);
+  }
+
+  protected onCompleteTask(task: TaskDto): void {
+    if (isTaskClosed(task) || this.isCompleting(task.id)) {
+      return;
+    }
+
+    if (task.duration >= TASK_RULES.MIN_HOURS_PER_ENTRY) {
+      this.setCompleting(task.id, true);
+      this.taskService.completeTask(task.id, { duration: task.duration }).subscribe({
+        next: (completed) => {
+          this.setCompleting(task.id, false);
+          this.snackBar.open(
+            `ปิดงาน "${completed.title}" (${completed.duration} ชม.) เรียบร้อยแล้ว`,
+            'ปิด',
+            { duration: 3000 },
+          );
+          this.reload();
+        },
+        error: (err: unknown) => {
+          this.setCompleting(task.id, false);
+          const message = extractErrorDetail(
+            err,
+            'ไม่สามารถปิดงานทันทีได้ กรุณาระบุชั่วโมงใหม่',
+          );
+          this.snackBar.open(message, 'ปิด', { duration: 4000 });
+          this.openCompleteDialog(task);
+        },
+      });
+      return;
+    }
+
+    this.openCompleteDialog(task);
+  }
+
+  private openCompleteDialog(task: TaskDto): void {
+    const ref = this.dialog.open<CompleteTaskDialogComponent, CompleteTaskDialogData, TaskDto>(
+      CompleteTaskDialogComponent,
+      {
+        width: '420px',
+        maxWidth: '95vw',
+        data: { task },
+      },
+    );
+
+    ref.afterClosed().subscribe((completed) => {
+      if (completed) {
+        this.snackBar.open(`ปิดงาน "${completed.title}" เรียบร้อยแล้ว`, 'ปิด', {
+          duration: 3000,
+        });
+        this.reload();
+      }
+    });
+  }
+
+  private setCompleting(taskId: string, active: boolean): void {
+    this.completingIds.update((current) => {
+      const next = new Set(current);
+      if (active) {
+        next.add(taskId);
+      } else {
+        next.delete(taskId);
+      }
+      return next;
+    });
+  }
+
   private updateQuery(
     patch: Partial<
       Record<'q' | 'month' | 'status' | 'projectId' | 'sort' | 'order' | 'page', string | number | null>
@@ -316,4 +402,16 @@ export class TasksPage {
       queryParamsHandling: 'merge',
     });
   }
+}
+
+function extractErrorDetail(err: unknown, fallback: string): string {
+  if (typeof err === 'object' && err !== null) {
+    if ('detail' in err && typeof err.detail === 'string' && err.detail.trim()) {
+      return err.detail;
+    }
+    if ('message' in err && typeof err.message === 'string' && err.message.trim()) {
+      return err.message;
+    }
+  }
+  return fallback;
 }

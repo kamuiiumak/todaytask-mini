@@ -230,7 +230,7 @@ $warning-bg: #fff7ed;
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem 1rem 0.5rem 0.5rem;
+  padding: 0.625rem 1rem;
 
   & + & {
     border-top: 1px solid var(--mat-sys-outline-variant, #c4c6d0);
@@ -253,6 +253,12 @@ $warning-bg: #fff7ed;
   &--done &__title {
     text-decoration: line-through;
     color: var(--mat-sys-on-surface-variant, #44474e);
+  }
+
+  &--closed-empty &__title {
+    text-decoration: line-through;
+    color: var(--mat-sys-on-surface-variant, #44474e);
+    opacity: 0.78;
   }
 
   &__sub {
@@ -281,6 +287,39 @@ $warning-bg: #fff7ed;
   &__actions {
     display: flex;
     align-items: center;
+    gap: 0.25rem;
+  }
+
+  &__complete-btn {
+    --mat-button-filled-container-color: #16a34a;
+    --mat-button-filled-label-text-color: #ffffff;
+    --mat-button-filled-container-height: 34px;
+    --mat-button-filled-horizontal-padding: 14px;
+    --mdc-filled-button-container-color: #16a34a;
+    --mdc-filled-button-label-text-color: #ffffff;
+    --mdc-filled-button-container-height: 34px;
+    background-color: #16a34a;
+    color: #ffffff;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &:hover:not(:disabled) {
+      background-color: #15803d;
+    }
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  &__btn-spinner {
+    display: inline-block;
+    margin-right: 0.35rem;
+    --mat-progress-spinner-active-indicator-color: #ffffff;
+    --mdc-circular-progress-active-indicator-color: #ffffff;
   }
 
   &__delete {
@@ -292,5 +331,13 @@ $warning-bg: #fff7ed;
   .date-nav__label {
     min-width: 0;
     flex: 1;
+  }
+
+  .task-item {
+    flex-wrap: wrap;
+
+    &__complete-btn {
+      padding: 0 0.55rem;
+    }
   }
 }

@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxChange, MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -61,7 +60,6 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
   imports: [
     DecimalPipe,
     MatButtonModule,
-    MatCheckboxModule,
     MatDialogModule,
     MatIconModule,
     MatMenuModule,
@@ -88,6 +86,7 @@ export class TodayPage {
 
   private readonly todayIso = signal(getTodayIsoDate());
   private readonly reloadTick = signal(0);
+  private readonly completingIds = signal<ReadonlySet<string>>(new Set());
 
   /** ค่า ?date= ดิบจาก query string (ซิงก์กับ URL ตลอดเวลา) */
   private readonly queryDate = toSignal(
@@ -156,6 +155,10 @@ export class TodayPage {
     return !isTaskClosed(task);
   }
 
+  protected isCompleting(taskId: string): boolean {
+    return this.completingIds().has(taskId);
+  }
+
   protected openCreateDialog(): void {
     const ref = this.dialog.open<TaskFormDialogComponent, TaskFormDialogData, TaskDto>(
       TaskFormDialogComponent,
@@ -204,10 +207,40 @@ export class TodayPage {
     });
   }
 
-  protected onCompleteCheckboxChange(task: TaskDto, event: MatCheckboxChange): void {
-    // คืนสถานะ checkbox กลับไว้ก่อน จนกว่าผู้ใช้จะยืนยันกรอกชั่วโมงจริงใน Dialog
-    event.source.checked = task.status === 'completed';
+  protected onCompleteTask(task: TaskDto): void {
+    if (isTaskClosed(task) || this.isCompleting(task.id)) {
+      return;
+    }
 
+    if (task.duration >= TASK_RULES.MIN_HOURS_PER_ENTRY) {
+      this.setCompleting(task.id, true);
+      this.taskService.completeTask(task.id, { duration: task.duration }).subscribe({
+        next: (completed) => {
+          this.setCompleting(task.id, false);
+          this.snackBar.open(
+            `ปิดงาน "${completed.title}" (${completed.duration} ชม.) เรียบร้อยแล้ว`,
+            'ปิด',
+            { duration: 3000 },
+          );
+          this.reload();
+        },
+        error: (err: unknown) => {
+          this.setCompleting(task.id, false);
+          const message = extractErrorDetail(
+            err,
+            'ไม่สามารถปิดงานทันทีได้ กรุณาระบุชั่วโมงใหม่',
+          );
+          this.snackBar.open(message, 'ปิด', { duration: 4000 });
+          this.openCompleteDialog(task);
+        },
+      });
+      return;
+    }
+
+    this.openCompleteDialog(task);
+  }
+
+  private openCompleteDialog(task: TaskDto): void {
     if (isTaskClosed(task)) {
       return;
     }
@@ -228,6 +261,18 @@ export class TodayPage {
         });
         this.reload();
       }
+    });
+  }
+
+  private setCompleting(taskId: string, active: boolean): void {
+    this.completingIds.update((current) => {
+      const next = new Set(current);
+      if (active) {
+        next.add(taskId);
+      } else {
+        next.delete(taskId);
+      }
+      return next;
     });
   }
 
@@ -257,4 +302,16 @@ export class TodayPage {
       replaceUrl,
     });
   }
+}
+
+function extractErrorDetail(err: unknown, fallback: string): string {
+  if (typeof err === 'object' && err !== null) {
+    if ('detail' in err && typeof err.detail === 'string' && err.detail.trim()) {
+      return err.detail;
+    }
+    if ('message' in err && typeof err.message === 'string' && err.message.trim()) {
+      return err.message;
+    }
+  }
+  return fallback;
 }

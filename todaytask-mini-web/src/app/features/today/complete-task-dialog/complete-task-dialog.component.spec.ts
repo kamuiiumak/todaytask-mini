@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { USE_MOCK_DATA } from '../../../core/api/api.tokens';
 import { MockDataStore } from '../../../core/api/mock-data.store';
 import { getTodayIsoDate } from '../../../core/config/task-rules';
 import { TaskDto } from '../../../core/models/task.model';
@@ -33,6 +34,7 @@ describe('CompleteTaskDialogComponent', () => {
       imports: [CompleteTaskDialogComponent],
       providers: [
         provideHttpClient(),
+        { provide: USE_MOCK_DATA, useValue: true },
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close: closeSpy } },
       ],

@@ -88,10 +88,8 @@
 
       <ul class="task-list">
         @for (task of group.tasks; track task.id) {
-        <li class="task-item" [class.task-item--done]="task.status === 'completed'">
-          <mat-checkbox class="task-item__check" [disabled]="!canEdit(task)" [checked]="task.status === 'completed'"
-            [attr.aria-label]="'ปิดงาน ' + task.title" (change)="onCompleteCheckboxChange(task, $event)" />
-
+        <li class="task-item" [class.task-item--done]="task.status === 'completed'"
+          [class.task-item--closed-empty]="task.status === 'closed_without_work'">
           <div class="task-item__main">
             <span class="task-item__title">{{ task.title }}</span>
             <span class="task-item__sub">
@@ -111,6 +109,20 @@
           </span>
 
           <div class="task-item__actions">
+            @if (canEdit(task)) {
+            <button mat-flat-button type="button" class="task-item__complete-btn"
+              [disabled]="isCompleting(task.id)"
+              [matTooltip]="task.duration > 0 ? 'ปิดงานทันที (' + task.duration + ' ชม.)' : 'กรอกชั่วโมงเพื่อปิดงาน'"
+              [attr.aria-label]="'ปิดงาน ' + task.title" (click)="onCompleteTask(task)">
+              @if (isCompleting(task.id)) {
+              <mat-spinner diameter="16" class="task-item__btn-spinner" />
+              } @else {
+              <mat-icon aria-hidden="true">check_circle</mat-icon>
+              }
+              <span>ปิดงาน</span>
+            </button>
+            }
+
             <!-- ปุ่ม 3 จุดแนวตั้ง (⋮) กดแล้วเปิดเมนู #taskMenu -->
             <button mat-icon-button type="button" class="task-item__menu-btn" [matMenuTriggerFor]="taskMenu"
               [attr.aria-label]="'เมนูจัดการงาน ' + task.title" matTooltip="เมนูเพิ่มเติม">

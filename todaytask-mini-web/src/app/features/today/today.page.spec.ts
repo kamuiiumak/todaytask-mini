@@ -6,6 +6,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject, throwError } from 'rxjs';
+import { USE_MOCK_DATA } from '../../core/api/api.tokens';
 import { MockDataStore, MockTaskRecord } from '../../core/api/mock-data.store';
 import { TaskService } from '../../core/api/task.service';
 import { getTodayIsoDate } from '../../core/config/task-rules';
@@ -24,7 +25,11 @@ describe('TodayPage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TodayPage],
-      providers: [provideHttpClient(), provideRouter([{ path: 'today', component: TodayPage }])],
+      providers: [
+        provideHttpClient(),
+        provideRouter([{ path: 'today', component: TodayPage }]),
+        { provide: USE_MOCK_DATA, useValue: true },
+      ],
     }).compileComponents();
 
     store = TestBed.inject(MockDataStore);
@@ -269,27 +274,52 @@ describe('TodayPage', () => {
     );
   });
 
-  it('should open CompleteTaskDialogComponent when ticking an open task checkbox and keep unchecked if cancelled', async () => {
+  it('should hide leading status icons/checkboxes and complete open tasks with duration > 0 in 1 click', async () => {
+    const { harness, host, dialog } = await openToday(`/today?date=${today}`);
+    const openSpy = vi.spyOn(dialog!, 'open');
+
+    expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(host.querySelector('.task-item__status-icon')).toBeNull();
+    expect(host.querySelector('.task-item--done .task-item__complete-btn')).toBeNull();
+
+    const completeBtn = host.querySelector<HTMLButtonElement>(
+      '.task-item:not(.task-item--done) .task-item__complete-btn',
+    );
+    expect(completeBtn).not.toBeNull();
+
+    completeBtn?.click();
+    await settle(harness);
+
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(host.querySelector('.summary__tasks')?.textContent).toContain('ปิดงานแล้ว 4 จากทั้งหมด 5 รายการ');
+  });
+
+  it('should open CompleteTaskDialogComponent when clicking close on a 0h task and keep menu clean without duplicate close item', async () => {
+    store.tasks = store.tasks.map((t) => (t.id === 'task-3' ? { ...t, duration: 0 } : t));
     const { harness, host, dialog } = await openToday(`/today?date=${today}`);
     const openSpy = vi.spyOn(dialog!, 'open').mockReturnValue({
       afterClosed: () => of(undefined),
     } as unknown as MatDialogRef<unknown, TaskDto>);
 
-    const openCheckbox = host.querySelector<HTMLInputElement>(
-      '.task-item:not(.task-item--done) input[type="checkbox"]',
-    );
-    expect(openCheckbox?.checked).toBe(false);
-
-    openCheckbox?.click();
+    // งานที่มี 0 ชม. ต้องเปิด dialog ให้กรอกชั่วโมง
+    const zeroHourBtn = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.task-item:not(.task-item--done) .task-item__complete-btn'),
+    ).find((btn) => btn.getAttribute('aria-label')?.includes('วางแผน sprint'));
+    zeroHourBtn?.click();
     await settle(harness);
 
     expect(openSpy).toHaveBeenCalledWith(
       CompleteTaskDialogComponent,
       expect.objectContaining({
-        data: expect.objectContaining({ task: expect.objectContaining({ status: 'active' }) }),
+        data: expect.objectContaining({ task: expect.objectContaining({ id: 'task-3', duration: 0 }) }),
       }),
     );
-    expect(openCheckbox?.checked).toBe(false);
+
+    // เมนู ⋮ ต้องเหลือแค่ แก้ไข/ลบ ไม่มีปุ่มปิดงานซ้ำ
+    click(host, '.task-item:not(.task-item--done) .task-item__menu-btn');
+    await settle(harness);
+    expect(document.querySelector('.task-item__complete')).toBeNull();
+    expect(document.querySelector('.task-item__edit')).not.toBeNull();
   });
 
   it('should open DeleteTaskDialogComponent when clicking delete button and reload when deleted', async () => {

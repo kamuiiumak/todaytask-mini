@@ -1,13 +1,18 @@
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Subject, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { USE_MOCK_DATA } from '../../core/api/api.tokens';
 import { MockDataStore } from '../../core/api/mock-data.store';
 import { TaskService } from '../../core/api/task.service';
 import { getTodayIsoDate } from '../../core/config/task-rules';
 import { PagedResult } from '../../core/models/common.model';
 import { TaskDto } from '../../core/models/task.model';
+import { CompleteTaskDialogComponent } from '../today/complete-task-dialog/complete-task-dialog.component';
 import { formatThaiShortDate } from './tasks-format';
 import { TasksPage } from './tasks.page';
 
@@ -19,7 +24,11 @@ describe('TasksPage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TasksPage],
-      providers: [provideHttpClient(), provideRouter([{ path: 'tasks', component: TasksPage }])],
+      providers: [
+        provideHttpClient(),
+        provideRouter([{ path: 'tasks', component: TasksPage }]),
+        { provide: USE_MOCK_DATA, useValue: true },
+      ],
     }).compileComponents();
 
     store = TestBed.inject(MockDataStore);
@@ -39,10 +48,16 @@ describe('TasksPage', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url, TasksPage);
     await settle(harness);
+    const routeDebugEl = harness.fixture.debugElement.query(By.directive(TasksPage));
+    const snackBar = routeDebugEl?.injector.get(MatSnackBar);
+    if (snackBar) {
+      vi.spyOn(snackBar, 'open').mockReturnValue({} as never);
+    }
     return {
       harness,
       host: harness.routeNativeElement as HTMLElement,
       router: TestBed.inject(Router),
+      dialog: routeDebugEl?.injector.get(MatDialog),
     };
   }
 
@@ -192,5 +207,53 @@ describe('TasksPage', () => {
 
     expect(host.querySelector('.tasks-page__error')).toBeNull();
     expect(host.querySelectorAll('tr[mat-row]')).toHaveLength(20);
+  });
+
+  it('should close pending tasks with duration > 0 in 1 click, open dialog for 0h tasks, and hide button when closed', async () => {
+    const pendingTasks = store.tasks.filter((t) => t.status === 'pending');
+    const firstPending = pendingTasks[0];
+    const zeroPending = pendingTasks[1];
+    store.tasks = store.tasks.map((t) => (t.id === zeroPending.id ? { ...t, duration: 0 } : t));
+
+    const { harness, host, dialog } = await openTasks('/tasks?status=pending');
+
+    expect(host.querySelectorAll<HTMLButtonElement>('.tasks-page__complete-btn')).toHaveLength(3);
+
+    const openSpy = vi.spyOn(dialog!, 'open').mockReturnValue({
+      afterClosed: () => of(undefined),
+    } as unknown as MatDialogRef<unknown, TaskDto>);
+
+    // งานที่มีชั่วโมงอยู่แล้ว (> 0) ปิดงานจบใน 1 คลิกโดยไม่เปิด dialog
+    const firstBtn = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.tasks-page__complete-btn'),
+    ).find((btn) => btn.getAttribute('aria-label')?.includes(firstPending.title));
+    firstBtn?.click();
+    await settle(harness);
+
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(host.querySelectorAll('.tasks-page__complete-btn')).toHaveLength(2);
+    expect(
+      host.querySelector('.summary-card[data-status="pending"] .summary-card__count')?.textContent?.trim(),
+    ).toBe('2');
+
+    // งานที่ชั่วโมงเป็น 0 ต้องเปิด dialog ให้กรอก
+    const zeroBtn = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.tasks-page__complete-btn'),
+    ).find((btn) => btn.getAttribute('aria-label')?.includes(zeroPending.title));
+    zeroBtn?.click();
+    await settle(harness);
+    expect(openSpy).toHaveBeenCalledWith(
+      CompleteTaskDialogComponent,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          task: expect.objectContaining({ id: zeroPending.id, duration: 0 }),
+        }),
+      }),
+    );
+
+    // งานที่ปิดแล้วต้องไม่แสดงปุ่มปิดงาน
+    host.querySelector<HTMLButtonElement>('.summary-card[data-status="completed"]')?.click();
+    await settle(harness);
+    expect(host.querySelectorAll('.tasks-page__complete-btn')).toHaveLength(0);
   });
 });
