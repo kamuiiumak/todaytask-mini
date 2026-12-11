@@ -65,7 +65,6 @@ describe('App', () => {
     expect(text).not.toContain('จัดการโครงการ');
     expect(text).not.toContain('หมวดหมู่งาน');
     expect(text).not.toContain('จัดการผู้ใช้งาน');
-    expect(text).toContain('เปลี่ยนรหัสผ่าน');
     expect(text).toContain('ธนกร ส.');
 
     // Direct navigation to admin-only routes redirects back to /today

@@ -1,6 +1,7 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
+import { USE_MOCK_DATA } from './api.tokens';
 import { MockDataStore } from './mock-data.store';
 import { ProjectService } from './project.service';
 
@@ -10,7 +11,7 @@ describe('ProjectService (Mock Mode)', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient()],
+      providers: [provideHttpClient(), { provide: USE_MOCK_DATA, useValue: true }],
     });
     store = TestBed.inject(MockDataStore);
     store.reset('2026-12-02');

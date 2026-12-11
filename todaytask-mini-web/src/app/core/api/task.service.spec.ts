@@ -14,7 +14,7 @@ describe('TaskService (Mock Mode)', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient()],
+      providers: [provideHttpClient(), { provide: USE_MOCK_DATA, useValue: true }],
     });
     store = TestBed.inject(MockDataStore);
     store.reset(today);

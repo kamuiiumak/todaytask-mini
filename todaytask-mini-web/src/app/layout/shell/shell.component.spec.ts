@@ -1,7 +1,9 @@
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
+import { USE_MOCK_DATA } from '../../core/api/api.tokens';
 import { ShellComponent } from './shell.component';
 
 describe('ShellComponent', () => {
@@ -16,7 +18,9 @@ describe('ShellComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ShellComponent],
       providers: [
+        provideHttpClient(),
         provideRouter([]),
+        { provide: USE_MOCK_DATA, useValue: true },
         {
           provide: BreakpointObserver,
           useValue: {
