@@ -7,18 +7,85 @@
     </div>
   </div>
 
-  <mat-nav-list class="sidenav__list" aria-label="เมนูหลัก">
-    @for (item of navItems(); track item.route) {
-      <a
-        mat-list-item
-        [routerLink]="item.route"
-        routerLinkActive="sidenav__item--active"
-        class="sidenav__item"
-        (click)="itemSelect.emit()"
-      >
-        <mat-icon matListItemIcon aria-hidden="true">{{ item.icon }}</mat-icon>
-        <span matListItemTitle>{{ item.label }}</span>
-      </a>
+  <div class="sidenav__sections">
+    <div class="sidenav__group">
+      <p class="sidenav__section-label">เมนูงาน</p>
+      <mat-nav-list class="sidenav__list" aria-label="เมนูงาน">
+        @for (item of userNavItems; track item.route) {
+          <a
+            mat-list-item
+            [routerLink]="item.route"
+            routerLinkActive="sidenav__item--active"
+            class="sidenav__item"
+            (click)="itemSelect.emit()"
+          >
+            <mat-icon matListItemIcon aria-hidden="true">{{ item.icon }}</mat-icon>
+            <span matListItemTitle>{{ item.label }}</span>
+          </a>
+        }
+      </mat-nav-list>
+    </div>
+
+    @if (isAdmin()) {
+      <div class="sidenav__group sidenav__group--admin">
+        <p class="sidenav__section-label">ผู้ดูแลระบบ</p>
+        <mat-nav-list class="sidenav__list" aria-label="เมนูผู้ดูแลระบบ">
+          @for (item of adminNavItems; track item.route) {
+            <a
+              mat-list-item
+              [routerLink]="item.route"
+              routerLinkActive="sidenav__item--active"
+              class="sidenav__item"
+              (click)="itemSelect.emit()"
+            >
+              <mat-icon matListItemIcon aria-hidden="true">{{ item.icon }}</mat-icon>
+              <span matListItemTitle>{{ item.label }}</span>
+            </a>
+          }
+        </mat-nav-list>
+      </div>
     }
-  </mat-nav-list>
+  </div>
+
+  @if (currentUser(); as user) {
+    <div class="sidenav__footer">
+      <div class="sidenav__user">
+        <div class="sidenav__avatar" aria-hidden="true">
+          <mat-icon>{{ isAdmin() ? 'admin_panel_settings' : 'person' }}</mat-icon>
+        </div>
+        <div class="sidenav__user-info">
+          <span class="sidenav__user-name">{{ user.displayName }}</span>
+          <span class="sidenav__user-meta">
+            <span>@{{ user.username }}</span>
+            <span
+              class="sidenav__role-badge"
+              [class.sidenav__role-badge--admin]="isAdmin()"
+            >
+              {{ roleLabel() }}
+            </span>
+          </span>
+        </div>
+      </div>
+
+      <button
+        mat-stroked-button
+        type="button"
+        class="sidenav__change-pw-btn"
+        (click)="openChangePassword()"
+      >
+        <mat-icon aria-hidden="true">key</mat-icon>
+        <span>เปลี่ยนรหัสผ่าน</span>
+      </button>
+
+      <button
+        mat-stroked-button
+        type="button"
+        class="sidenav__logout-btn"
+        (click)="onLogout()"
+      >
+        <mat-icon aria-hidden="true">logout</mat-icon>
+        <span>ออกจากระบบ</span>
+      </button>
+    </div>
+  }
 </div>

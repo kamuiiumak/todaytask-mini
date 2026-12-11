@@ -1,0 +1,130 @@
+.users-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  &__subtitle {
+    margin: 0.25rem 0 0;
+    font-size: 0.875rem;
+    color: var(--mat-sys-on-surface-variant, #44474e);
+  }
+
+  &__state,
+  &__error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 0.75rem;
+    padding: 3rem 1.5rem;
+    border-radius: 16px;
+    border: 1px solid var(--mat-sys-outline-variant, #c4c6d0);
+    background-color: var(--mat-sys-surface-container-low, #f4f3f7);
+
+    h3,
+    p {
+      margin: 0;
+    }
+
+    p {
+      color: var(--mat-sys-on-surface-variant, #44474e);
+      font-size: 0.875rem;
+    }
+  }
+
+  &__error-icon {
+    font-size: 36px;
+    width: 36px;
+    height: 36px;
+    color: var(--mat-sys-error, #ba1a1a);
+  }
+
+  &__table-wrapper {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    overscroll-behavior-x: contain;
+    border-radius: 16px;
+    border: 1px solid var(--mat-sys-outline-variant, #c4c6d0);
+    background-color: var(--mat-sys-surface, #ffffff);
+  }
+
+  &__table {
+    width: 100%;
+    min-width: 680px;
+  }
+
+  &__username {
+    font-weight: 600;
+  }
+
+  &__self-tag {
+    margin-left: 0.45rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    background-color: #e2e8f0;
+    color: #334155;
+  }
+
+  &__role-badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background-color: #e0f2fe;
+    color: #0369a1;
+
+    &--admin {
+      background-color: #fef3c7;
+      color: #b45309;
+    }
+  }
+
+  &__num-col {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  &__center-col {
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  &__actions-col {
+    width: 170px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  &__reset-btn {
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .users-page__table-wrapper {
+    max-height: 60dvh;
+    overflow: auto;
+  }
+}

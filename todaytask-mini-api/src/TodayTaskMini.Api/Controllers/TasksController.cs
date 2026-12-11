@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TodayTaskMini.Api.Dtos;
 using TodayTaskMini.Api.Services;
 
 namespace TodayTaskMini.Api.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/tasks")]
 public sealed class TasksController(ITaskService taskService) : ControllerBase

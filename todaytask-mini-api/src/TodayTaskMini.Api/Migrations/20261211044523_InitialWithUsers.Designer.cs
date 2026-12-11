@@ -12,15 +12,15 @@ using TodayTaskMini.Api.Data;
 namespace TodayTaskMini.Api.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261208074927_InitialCreate")]
-    partial class InitialCreate
+    [Migration("20261211044523_InitialWithUsers")]
+    partial class InitialWithUsers
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -255,12 +255,8 @@ namespace TodayTaskMini.Api.Migrations
                         .HasDefaultValue("u-001")
                         .HasColumnName("updated_by");
 
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasDefaultValue("u-001")
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id");
@@ -278,7 +274,7 @@ namespace TodayTaskMini.Api.Migrations
                         .HasFilter("[deleted_at] IS NULL");
 
                     b.HasIndex("UserId", "TaskDate")
-                        .HasDatabaseName("IX_tasks_user_date")
+                        .HasDatabaseName("IX_tasks_user_id_task_date_active")
                         .HasFilter("[deleted_at] IS NULL");
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("UserId", "TaskDate"), new[] { "Duration", "CompletedAt", "ClosedWithoutWorkReasonCode", "ProjectId", "CategoryId" });
@@ -292,6 +288,88 @@ namespace TodayTaskMini.Api.Migrations
                             t.HasCheckConstraint("CK_tasks_duration_quarter_step", "[duration] * 4 = FLOOR([duration] * 4)");
 
                             t.HasCheckConstraint("CK_tasks_soft_delete_consistency", "([deleted_at] IS NULL AND [delete_reason] IS NULL) OR ([deleted_at] IS NOT NULL AND LEN(LTRIM(RTRIM([delete_reason]))) >= 10)");
+                        });
+                });
+
+            modelBuilder.Entity("TodayTaskMini.Api.Entities.User", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset(7)")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasDefaultValue("system")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("display_name");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("password_hash");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("user")
+                        .HasColumnName("role");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset(7)")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasDefaultValue("system")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("username");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasDatabaseName("UX_users_username");
+
+                    b.HasIndex("Role", "IsActive")
+                        .HasDatabaseName("IX_users_role_active");
+
+                    b.ToTable("users", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_users_role", "[role] IN ('user', 'admin')");
                         });
                 });
 
@@ -311,9 +389,18 @@ namespace TodayTaskMini.Api.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_tasks_projects_project_id");
 
+                    b.HasOne("TodayTaskMini.Api.Entities.User", "User")
+                        .WithMany("Tasks")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_tasks_users_user_id");
+
                     b.Navigation("Category");
 
                     b.Navigation("Project");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("TodayTaskMini.Api.Entities.Category", b =>
@@ -322,6 +409,11 @@ namespace TodayTaskMini.Api.Migrations
                 });
 
             modelBuilder.Entity("TodayTaskMini.Api.Entities.Project", b =>
+                {
+                    b.Navigation("Tasks");
+                });
+
+            modelBuilder.Entity("TodayTaskMini.Api.Entities.User", b =>
                 {
                     b.Navigation("Tasks");
                 });

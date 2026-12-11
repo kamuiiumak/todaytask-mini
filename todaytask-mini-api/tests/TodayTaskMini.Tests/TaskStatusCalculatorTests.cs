@@ -37,7 +37,8 @@ public sealed class TaskStatusCalculatorTests
     {
         using var scope = new TestDbScope();
         var (activeProject, _, activeCategory, _) = await scope.SeedBasicMastersAsync();
-        var userId = scope.UserOptions.Value.CurrentUserId;
+        var userId = scope.User01.Id;
+        var username = scope.User01.Username;
 
         scope.Db.Tasks.AddRange(
             new TaskItem
@@ -50,9 +51,9 @@ public sealed class TaskStatusCalculatorTests
                 TaskDate = Today,
                 Duration = 1m,
                 CreatedAt = scope.Clock.UtcNow,
-                CreatedBy = userId,
+                CreatedBy = username,
                 UpdatedAt = scope.Clock.UtcNow,
-                UpdatedBy = userId
+                UpdatedBy = username
             },
             new TaskItem
             {
@@ -65,9 +66,9 @@ public sealed class TaskStatusCalculatorTests
                 Duration = 2m,
                 CompletedAt = scope.Clock.UtcNow,
                 CreatedAt = scope.Clock.UtcNow,
-                CreatedBy = userId,
+                CreatedBy = username,
                 UpdatedAt = scope.Clock.UtcNow,
-                UpdatedBy = userId
+                UpdatedBy = username
             },
             new TaskItem
             {
@@ -79,9 +80,9 @@ public sealed class TaskStatusCalculatorTests
                 TaskDate = Today.AddDays(-1),
                 Duration = 1.5m,
                 CreatedAt = scope.Clock.UtcNow,
-                CreatedBy = userId,
+                CreatedBy = username,
                 UpdatedAt = scope.Clock.UtcNow,
-                UpdatedBy = userId
+                UpdatedBy = username
             },
             new TaskItem
             {
@@ -94,9 +95,9 @@ public sealed class TaskStatusCalculatorTests
                 Duration = 0m,
                 ClosedWithoutWorkReasonCode = ClosedWithoutWorkReasonCodes.ForgotToDo,
                 CreatedAt = scope.Clock.UtcNow,
-                CreatedBy = userId,
+                CreatedBy = username,
                 UpdatedAt = scope.Clock.UtcNow,
-                UpdatedBy = userId
+                UpdatedBy = username
             });
 
         await scope.Db.SaveChangesAsync();

@@ -1,6 +1,8 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using TodayTaskMini.Api.Common;
 using TodayTaskMini.Api.Data;
 using TodayTaskMini.Api.Middleware;
@@ -9,16 +11,110 @@ using TodayTaskMini.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<AppUserOptions>(
-    builder.Configuration.GetSection(AppUserOptions.SectionName));
 builder.Services.Configure<TaskRulesOptions>(
     builder.Configuration.GetSection(TaskRulesOptions.SectionName));
 
+var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
+var jwtOptions = jwtSection.Get<JwtOptions>() ?? new JwtOptions();
+
+if (string.IsNullOrWhiteSpace(jwtOptions.Key) || jwtOptions.Key.Length < 32)
+{
+    if (!EF.IsDesignTime)
+    {
+        throw new InvalidOperationException(
+            "Jwt:Key is not configured or shorter than 32 characters. Copy appsettings.Development.example.json to appsettings.Development.json and set Jwt:Key.");
+    }
+
+    jwtOptions.Key = "DesignTimeOnlyDummyJwtSecretKeyAtLeast32Chars!!";
+}
+
+builder.Services.Configure<JwtOptions>(options =>
+{
+    options.Key = jwtOptions.Key;
+    options.Issuer = jwtOptions.Issuer;
+    options.Audience = jwtOptions.Audience;
+    options.ExpiresInMinutes = jwtOptions.ExpiresInMinutes;
+});
+
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
+builder.Services.AddSingleton<IPasswordHashService, Pbkdf2PasswordHashService>();
+builder.Services.AddSingleton<IRsaEncryptionService, RsaEncryptionService>();
+builder.Services.AddScoped<ICurrentUserService, HttpContextCurrentUserService>();
+builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
 
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtOptions.Audience,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key)),
+            ClockSkew = TimeSpan.FromMinutes(1)
+        };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var authHeader = context.Request.Headers.Authorization.ToString();
+                if (string.IsNullOrWhiteSpace(authHeader)
+                    && context.Request.Cookies.TryGetValue(
+                        AuthCookieDefaults.AccessTokenCookieName,
+                        out var cookieToken)
+                    && !string.IsNullOrWhiteSpace(cookieToken))
+                {
+                    context.Token = cookieToken;
+                }
+
+                return Task.CompletedTask;
+            },
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.ContentType = "application/problem+json";
+
+                var problem = new ProblemDetails
+                {
+                    Status = StatusCodes.Status401Unauthorized,
+                    Title = "ไม่ได้รับอนุญาต",
+                    Detail = "กรุณาเข้าสู่ระบบก่อนใช้งาน",
+                    Instance = context.HttpContext.Request.Path
+                };
+
+                await context.Response.WriteAsJsonAsync(problem);
+            },
+            OnForbidden = async context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                context.Response.ContentType = "application/problem+json";
+
+                var problem = new ProblemDetails
+                {
+                    Status = StatusCodes.Status403Forbidden,
+                    Title = "ไม่มีสิทธิ์เข้าถึง",
+                    Detail = "คุณไม่มีสิทธิ์ดำเนินการในส่วนนี้ (สำหรับผู้ดูแลระบบเท่านั้น)",
+                    Instance = context.HttpContext.Request.Path
+                };
+
+                await context.Response.WriteAsJsonAsync(problem);
+            }
+        };
+    });
+
+builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
@@ -56,7 +152,8 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins("http://localhost:4200")
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
@@ -70,7 +167,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
     }
 
     connectionString =
-        "Server=localhost,1433;Database=TodayTaskMini;User Id=sa;Password=DesignTimeOnly!;TrustServerCertificate=True;";
+        "Server=localhost,1433;Database=TodayTask_Mini;User Id=sa;Password=DesignTimeOnly!;TrustServerCertificate=True;";
 }
 
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -94,6 +191,7 @@ else
 }
 
 app.UseCors("Frontend");
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
@@ -111,8 +209,7 @@ if (app.Environment.IsDevelopment() && !EF.IsDesignTime)
             if (!pendingMigrations.Any())
             {
                 var clock = scope.ServiceProvider.GetRequiredService<IDateTimeProvider>();
-                var userOptions = scope.ServiceProvider.GetRequiredService<IOptions<AppUserOptions>>().Value;
-                await DbSeeder.SeedAsync(db, clock, userOptions);
+                await DbSeeder.SeedAsync(db, clock);
             }
         }
     }

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
+import { USE_MOCK_DATA } from '../../core/api/api.tokens';
 import { MockDataStore } from '../../core/api/mock-data.store';
 import { ProjectService } from '../../core/api/project.service';
 import { ProjectDto } from '../../core/models/project.model';
@@ -13,7 +14,7 @@ describe('ProjectsPage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ProjectsPage],
-      providers: [provideHttpClient()],
+      providers: [provideHttpClient(), { provide: USE_MOCK_DATA, useValue: true }],
     }).compileComponents();
 
     store = TestBed.inject(MockDataStore);

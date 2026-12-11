@@ -38,8 +38,6 @@ public sealed class TaskItemConfiguration(bool isSqlServer) : IEntityTypeConfigu
 
         builder.Property(t => t.UserId)
             .HasColumnName("user_id")
-            .HasMaxLength(50)
-            .HasDefaultValue("u-001")
             .IsRequired();
 
         builder.Property(t => t.ProjectId)
@@ -118,6 +116,12 @@ public sealed class TaskItemConfiguration(bool isSqlServer) : IEntityTypeConfigu
             .HasDefaultValue("u-001")
             .IsRequired();
 
+        builder.HasOne(t => t.User)
+            .WithMany(u => u.Tasks)
+            .HasForeignKey(t => t.UserId)
+            .HasConstraintName("FK_tasks_users_user_id")
+            .OnDelete(DeleteBehavior.Restrict);
+
         // Restrict delete on master tables to enforce P3 & C2 integrity.
         builder.HasOne(t => t.Project)
             .WithMany(p => p.Tasks)
@@ -134,7 +138,7 @@ public sealed class TaskItemConfiguration(bool isSqlServer) : IEntityTypeConfigu
         if (isSqlServer)
         {
             builder.HasIndex(t => new { t.UserId, t.TaskDate })
-                .HasDatabaseName("IX_tasks_user_date")
+                .HasDatabaseName("IX_tasks_user_id_task_date_active")
                 .HasFilter("[deleted_at] IS NULL")
                 .IncludeProperties(t => new
                 {
@@ -159,7 +163,7 @@ public sealed class TaskItemConfiguration(bool isSqlServer) : IEntityTypeConfigu
         }
         else
         {
-            builder.HasIndex(t => new { t.UserId, t.TaskDate }).HasDatabaseName("IX_tasks_user_date");
+            builder.HasIndex(t => new { t.UserId, t.TaskDate }).HasDatabaseName("IX_tasks_user_id_task_date_active");
             builder.HasIndex(t => t.ProjectId).HasDatabaseName("IX_tasks_project_id");
             builder.HasIndex(t => t.CategoryId).HasDatabaseName("IX_tasks_category_id");
             builder.HasIndex(t => t.DeletedAt).HasDatabaseName("IX_tasks_deleted_at");

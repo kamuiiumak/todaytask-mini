@@ -49,3 +49,23 @@ public sealed class ConflictProblemException : Exception
         };
     }
 }
+
+/// <summary>
+/// Maps to HTTP 401 ProblemDetails when authentication fails or a valid JWT is missing.
+/// </summary>
+public sealed class UnauthorizedProblemException : Exception
+{
+    public UnauthorizedProblemException(string detail) : base(detail)
+    {
+    }
+}
+
+/// <summary>
+/// Maps to HTTP 403 ProblemDetails when the authenticated user lacks required role permissions.
+/// </summary>
+public sealed class ForbiddenProblemException : Exception
+{
+    public ForbiddenProblemException(string detail) : base(detail)
+    {
+    }
+}

@@ -13,21 +13,21 @@ public sealed class TaskService(
     AppDbContext db,
     IDateTimeProvider clock,
     IOptions<TaskRulesOptions> rulesOptions,
-    IOptions<AppUserOptions> userOptions) : ITaskService
+    ICurrentUserService currentUser) : ITaskService
 {
     private readonly TaskRulesOptions _rules = rulesOptions.Value;
-    private readonly AppUserOptions _user = userOptions.Value;
 
     public async Task<DailyTasksDto> GetDailyAsync(DateOnly? date, CancellationToken ct = default)
     {
         var today = clock.BangkokToday;
         var targetDate = date ?? today;
 
+        var userId = currentUser.UserId;
         var query = db.Tasks
             .AsNoTracking()
             .Include(t => t.Project)
             .Include(t => t.Category)
-            .Where(t => t.UserId == _user.CurrentUserId && t.TaskDate == targetDate);
+            .Where(t => t.UserId == userId && t.TaskDate == targetDate);
 
         var items = db.Database.IsSqlServer()
             ? await query.OrderBy(t => t.CreatedAt).ToListAsync(ct)
@@ -98,11 +98,12 @@ public sealed class TaskService(
     public async Task<TaskDto> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         var today = clock.BangkokToday;
+        var userId = currentUser.UserId;
         var task = await db.Tasks
             .AsNoTracking()
             .Include(t => t.Project)
             .Include(t => t.Category)
-            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == _user.CurrentUserId, ct)
+            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId, ct)
             ?? throw new NotFoundProblemException("ไม่พบงานที่ระบุ หรือถูกลบแล้ว");
 
         return MapToDto(task, today);
@@ -123,10 +124,12 @@ public sealed class TaskService(
             ct);
 
         var now = clock.UtcNow;
+        var userId = currentUser.UserId;
+        var actor = currentUser.Username;
         var task = new TaskItem
         {
             Id = Guid.CreateVersion7(),
-            UserId = _user.CurrentUserId,
+            UserId = userId,
             ProjectId = project.Id,
             CategoryId = category.Id,
             Title = title,
@@ -134,9 +137,9 @@ public sealed class TaskService(
             TaskDate = request.TaskDate,
             Duration = request.Duration,
             CreatedAt = now,
-            CreatedBy = _user.CurrentUserId,
+            CreatedBy = actor,
             UpdatedAt = now,
-            UpdatedBy = _user.CurrentUserId,
+            UpdatedBy = actor,
             Project = project,
             Category = category
         };
@@ -150,10 +153,11 @@ public sealed class TaskService(
     public async Task<TaskDto> UpdateAsync(Guid id, UpdateTaskRequest request, CancellationToken ct = default)
     {
         var today = clock.BangkokToday;
+        var userId = currentUser.UserId;
         var task = await db.Tasks
             .Include(t => t.Project)
             .Include(t => t.Category)
-            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == _user.CurrentUserId, ct)
+            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId, ct)
             ?? throw new NotFoundProblemException("ไม่พบงานที่ระบุ หรือถูกลบแล้ว");
 
         // Rule R9: Completed or closed_without_work tasks cannot be edited.
@@ -183,7 +187,7 @@ public sealed class TaskService(
         task.TaskDate = request.TaskDate;
         task.Duration = request.Duration;
         task.UpdatedAt = clock.UtcNow;
-        task.UpdatedBy = _user.CurrentUserId;
+        task.UpdatedBy = currentUser.Username;
 
         await db.SaveChangesAsync(ct);
 
@@ -193,10 +197,11 @@ public sealed class TaskService(
     public async Task<TaskDto> CompleteAsync(Guid id, CompleteTaskRequest request, CancellationToken ct = default)
     {
         var today = clock.BangkokToday;
+        var userId = currentUser.UserId;
         var task = await db.Tasks
             .Include(t => t.Project)
             .Include(t => t.Category)
-            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == _user.CurrentUserId, ct)
+            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId, ct)
             ?? throw new NotFoundProblemException("ไม่พบงานที่ระบุ หรือถูกลบแล้ว");
 
         var currentStatus = TaskStatusCalculator.Compute(task, today);
@@ -248,7 +253,7 @@ public sealed class TaskService(
             task.ClosedWithoutWorkReasonCode = reasonCode;
             task.ClosedWithoutWorkNote = reasonNote;
             task.UpdatedAt = now;
-            task.UpdatedBy = _user.CurrentUserId;
+            task.UpdatedBy = currentUser.Username;
 
             await db.SaveChangesAsync(ct);
             return MapToDto(task, today);
@@ -268,7 +273,7 @@ public sealed class TaskService(
         task.ClosedWithoutWorkReasonCode = null;
         task.ClosedWithoutWorkNote = null;
         task.UpdatedAt = now;
-        task.UpdatedBy = _user.CurrentUserId;
+        task.UpdatedBy = currentUser.Username;
 
         await db.SaveChangesAsync(ct);
         return MapToDto(task, today);
@@ -276,8 +281,9 @@ public sealed class TaskService(
 
     public async Task SoftDeleteAsync(Guid id, DeleteTaskRequest request, CancellationToken ct = default)
     {
+        var userId = currentUser.UserId;
         var task = await db.Tasks
-            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == _user.CurrentUserId, ct)
+            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId, ct)
             ?? throw new NotFoundProblemException("ไม่พบงานที่ระบุ หรือถูกลบแล้ว");
 
         // Rule R10: Soft delete requires reason >= 10 characters.
@@ -298,7 +304,7 @@ public sealed class TaskService(
         task.DeletedAt = now;
         task.DeleteReason = reason;
         task.UpdatedAt = now;
-        task.UpdatedBy = _user.CurrentUserId;
+        task.UpdatedBy = currentUser.Username;
 
         await db.SaveChangesAsync(ct);
     }
@@ -408,9 +414,10 @@ public sealed class TaskService(
         Guid? excludeTaskId,
         CancellationToken ct)
     {
+        var userId = currentUser.UserId;
         var dayQuery = db.Tasks
             .AsNoTracking()
-            .Where(t => t.UserId == _user.CurrentUserId && t.TaskDate == taskDate);
+            .Where(t => t.UserId == userId && t.TaskDate == taskDate);
 
         if (excludeTaskId.HasValue)
         {
@@ -430,11 +437,12 @@ public sealed class TaskService(
 
     private IQueryable<TaskItem> BuildFilteredQuery(string? month, Guid? projectId, string? q)
     {
+        var userId = currentUser.UserId;
         var query = db.Tasks
             .AsNoTracking()
             .Include(t => t.Project)
             .Include(t => t.Category)
-            .Where(t => t.UserId == _user.CurrentUserId);
+            .Where(t => t.UserId == userId);
 
         if (!string.IsNullOrWhiteSpace(month)
             && DateOnly.TryParseExact(

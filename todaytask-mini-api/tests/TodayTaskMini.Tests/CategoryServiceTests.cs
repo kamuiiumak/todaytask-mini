@@ -12,7 +12,7 @@ public sealed class CategoryServiceTests
     {
         using var scope = new TestDbScope();
         await scope.SeedBasicMastersAsync();
-        var service = new CategoryService(scope.Db, scope.Clock, scope.UserOptions);
+        var service = new CategoryService(scope.Db, scope.Clock, scope.CurrentUser);
 
         var exTh = await Assert.ThrowsAsync<ConflictProblemException>(() => service.CreateAsync(
             new CreateCategoryRequest { NameTh = "พัฒนาระบบ", NameEn = "New English Name" }));
@@ -30,8 +30,8 @@ public sealed class CategoryServiceTests
     {
         using var scope = new TestDbScope();
         var (activeProject, _, activeCategory, _) = await scope.SeedBasicMastersAsync();
-        var categoryService = new CategoryService(scope.Db, scope.Clock, scope.UserOptions);
-        var taskService = new TaskService(scope.Db, scope.Clock, scope.RulesOptions, scope.UserOptions);
+        var categoryService = new CategoryService(scope.Db, scope.Clock, scope.CurrentUser);
+        var taskService = new TaskService(scope.Db, scope.Clock, scope.RulesOptions, scope.CurrentUser);
 
         // Create unused category -> delete succeeds
         var unused = await categoryService.CreateAsync(new CreateCategoryRequest

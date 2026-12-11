@@ -52,6 +52,22 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 Instance = httpContext.Request.Path
             },
 
+            UnauthorizedProblemException unauthorizedEx => new ProblemDetails
+            {
+                Status = StatusCodes.Status401Unauthorized,
+                Title = "ไม่ได้รับอนุญาต",
+                Detail = unauthorizedEx.Message,
+                Instance = httpContext.Request.Path
+            },
+
+            ForbiddenProblemException forbiddenEx => new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "ไม่มีสิทธิ์เข้าถึง",
+                Detail = forbiddenEx.Message,
+                Instance = httpContext.Request.Path
+            },
+
             _ => BuildInternalServerError(httpContext, exception)
         };
 

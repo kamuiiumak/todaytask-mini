@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace TodayTaskMini.Api.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialCreate : Migration
+    public partial class InitialWithUsers : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -50,11 +50,32 @@ namespace TodayTaskMini.Api.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "users",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    username = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    password_hash = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false),
+                    display_name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    role = table.Column<string>(type: "varchar(20)", unicode: false, maxLength: 20, nullable: false, defaultValue: "user"),
+                    is_active = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
+                    created_at = table.Column<DateTimeOffset>(type: "datetimeoffset(7)", nullable: false, defaultValueSql: "SYSDATETIMEOFFSET()"),
+                    created_by = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false, defaultValue: "system"),
+                    updated_at = table.Column<DateTimeOffset>(type: "datetimeoffset(7)", nullable: false, defaultValueSql: "SYSDATETIMEOFFSET()"),
+                    updated_by = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false, defaultValue: "system")
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_users", x => x.id);
+                    table.CheckConstraint("CK_users_role", "[role] IN ('user', 'admin')");
+                });
+
+            migrationBuilder.CreateTable(
                 name: "tasks",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    user_id = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false, defaultValue: "u-001"),
+                    user_id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     project_id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     category_id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     title = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false),
@@ -88,6 +109,12 @@ namespace TodayTaskMini.Api.Migrations
                         name: "FK_tasks_projects_project_id",
                         column: x => x.project_id,
                         principalTable: "projects",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_tasks_users_user_id",
+                        column: x => x.user_id,
+                        principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -129,11 +156,22 @@ namespace TodayTaskMini.Api.Migrations
                 filter: "[deleted_at] IS NULL");
 
             migrationBuilder.CreateIndex(
-                name: "IX_tasks_user_date",
+                name: "IX_tasks_user_id_task_date_active",
                 table: "tasks",
                 columns: new[] { "user_id", "task_date" },
                 filter: "[deleted_at] IS NULL")
                 .Annotation("SqlServer:Include", new[] { "duration", "completed_at", "closed_without_work_reason_code", "project_id", "category_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_users_role_active",
+                table: "users",
+                columns: new[] { "role", "is_active" });
+
+            migrationBuilder.CreateIndex(
+                name: "UX_users_username",
+                table: "users",
+                column: "username",
+                unique: true);
         }
 
         /// <inheritdoc />
@@ -147,6 +185,9 @@ namespace TodayTaskMini.Api.Migrations
 
             migrationBuilder.DropTable(
                 name: "projects");
+
+            migrationBuilder.DropTable(
+                name: "users");
         }
     }
 }

@@ -13,7 +13,7 @@ public sealed class ProjectServiceTests
     {
         using var scope = new TestDbScope();
         await scope.SeedBasicMastersAsync();
-        var service = new ProjectService(scope.Db, scope.Clock, scope.UserOptions);
+        var service = new ProjectService(scope.Db, scope.Clock, scope.CurrentUser);
 
         // P1: lowercase trimmed input -> BT-NEW
         var created = await service.CreateAsync(new CreateProjectRequest

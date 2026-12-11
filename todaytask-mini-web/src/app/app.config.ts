@@ -1,13 +1,20 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import {
+  ApplicationConfig,
+  inject,
+  provideAppInitializer,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
-import { problemDetailsInterceptor } from './core/interceptors';
+import { AuthService } from './core/auth/auth.service';
+import { authInterceptor, problemDetailsInterceptor } from './core/interceptors';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(withInterceptors([problemDetailsInterceptor])),
+    provideHttpClient(withInterceptors([authInterceptor, problemDetailsInterceptor])),
     provideRouter(routes, withComponentInputBinding()),
+    provideAppInitializer(() => inject(AuthService).restoreSession()),
   ],
 };

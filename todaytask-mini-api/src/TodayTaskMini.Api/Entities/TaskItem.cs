@@ -27,7 +27,7 @@ public static class ClosedWithoutWorkReasonCodes
 public sealed class TaskItem
 {
     public Guid Id { get; set; }
-    public string UserId { get; set; } = string.Empty;
+    public Guid UserId { get; set; }
     public Guid ProjectId { get; set; }
     public Guid CategoryId { get; set; }
     public string Title { get; set; } = string.Empty;
@@ -44,6 +44,7 @@ public sealed class TaskItem
     public DateTimeOffset UpdatedAt { get; set; }
     public string UpdatedBy { get; set; } = string.Empty;
 
+    public User User { get; set; } = null!;
     public Project Project { get; set; } = null!;
     public Category Category { get; set; } = null!;
 }

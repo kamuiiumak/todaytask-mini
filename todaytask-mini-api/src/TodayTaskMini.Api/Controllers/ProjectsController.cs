@@ -1,9 +1,12 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TodayTaskMini.Api.Dtos;
+using TodayTaskMini.Api.Entities;
 using TodayTaskMini.Api.Services;
 
 namespace TodayTaskMini.Api.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/projects")]
 public sealed class ProjectsController(IProjectService projectService) : ControllerBase
@@ -27,9 +30,11 @@ public sealed class ProjectsController(IProjectService projectService) : Control
         return Ok(project);
     }
 
+    [Authorize(Roles = UserRoles.Admin)]
     [HttpPost]
     [ProducesResponseType<ProjectDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ProjectDto>> Create(
         [FromBody] CreateProjectRequest request,
@@ -39,9 +44,11 @@ public sealed class ProjectsController(IProjectService projectService) : Control
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
+    [Authorize(Roles = UserRoles.Admin)]
     [HttpPut("{id:guid}")]
     [ProducesResponseType<ProjectDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ProjectDto>> Update(

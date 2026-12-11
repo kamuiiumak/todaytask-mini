@@ -43,6 +43,28 @@
     color: var(--mat-sys-on-surface-variant, #44474e);
   }
 
+  &__sections {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  &__group--admin {
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--mat-sys-outline-variant, #c4c6d0);
+  }
+
+  &__section-label {
+    margin: 0 0 0.35rem;
+    padding: 0 0.75rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--mat-sys-on-surface-variant, #64748b);
+  }
+
   &__list {
     display: flex;
     flex-direction: column;
@@ -58,5 +80,87 @@
       color: var(--mat-sys-on-secondary-container, #3e4759);
       font-weight: 600;
     }
+  }
+
+  &__footer {
+    margin-top: auto;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--mat-sys-outline-variant, #c4c6d0);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  &__user {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0 0.25rem;
+  }
+
+  &__avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background-color: var(--mat-sys-secondary-container, #dae2f9);
+    color: var(--mat-sys-on-secondary-container, #3e4759);
+
+    mat-icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  &__user-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 0.15rem;
+  }
+
+  &__user-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--mat-sys-on-surface, #1a1b1f);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__user-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    color: var(--mat-sys-on-surface-variant, #64748b);
+  }
+
+  &__role-badge {
+    padding: 0.05rem 0.45rem;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    background-color: #e0f2fe;
+    color: #0369a1;
+
+    &--admin {
+      background-color: #fef3c7;
+      color: #b45309;
+    }
+  }
+
+  &__change-pw-btn {
+    width: 100%;
+  }
+
+  &__logout-btn {
+    width: 100%;
+    color: var(--mat-sys-error, #ba1a1a);
+    border-color: #fecaca;
   }
 }

@@ -1,20 +1,17 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using TodayTaskMini.Api.Common;
 using TodayTaskMini.Api.Data;
 using TodayTaskMini.Api.Dtos;
 using TodayTaskMini.Api.Entities;
-using TodayTaskMini.Api.Options;
 
 namespace TodayTaskMini.Api.Services;
 
 public sealed partial class ProjectService(
     AppDbContext db,
     IDateTimeProvider clock,
-    IOptions<AppUserOptions> userOptions) : IProjectService
+    ICurrentUserService currentUser) : IProjectService
 {
-    private readonly AppUserOptions _user = userOptions.Value;
 
     [GeneratedRegex(@"^[A-Z0-9-]{1,20}$")]
     private static partial Regex ProjectCodeRegex();
@@ -62,7 +59,7 @@ public sealed partial class ProjectService(
             .FirstOrDefaultAsync(p => p.Id == id, ct)
             ?? throw new NotFoundProblemException("ไม่พบโครงการที่ระบุ");
 
-        var count = await db.Tasks.CountAsync(t => t.ProjectId == id && t.UserId == _user.CurrentUserId, ct);
+        var count = await GetScopedProjectTasksQuery(id).CountAsync(ct);
         var totalHours = await SumProjectHoursAsync(id, ct);
 
         return new ProjectDto(
@@ -95,6 +92,7 @@ public sealed partial class ProjectService(
         }
 
         var now = clock.UtcNow;
+        var actor = currentUser.Username;
         var project = new Project
         {
             Id = Guid.CreateVersion7(),
@@ -103,9 +101,9 @@ public sealed partial class ProjectService(
             Color = color,
             Status = status,
             CreatedAt = now,
-            CreatedBy = _user.CurrentUserId,
+            CreatedBy = actor,
             UpdatedAt = now,
-            UpdatedBy = _user.CurrentUserId
+            UpdatedBy = actor
         };
 
         db.Projects.Add(project);
@@ -148,11 +146,11 @@ public sealed partial class ProjectService(
         project.Color = color;
         project.Status = status;
         project.UpdatedAt = clock.UtcNow;
-        project.UpdatedBy = _user.CurrentUserId;
+        project.UpdatedBy = currentUser.Username;
 
         await db.SaveChangesAsync(ct);
 
-        var count = await db.Tasks.CountAsync(t => t.ProjectId == id && t.UserId == _user.CurrentUserId, ct);
+        var count = await GetScopedProjectTasksQuery(id).CountAsync(ct);
         var totalHours = await SumProjectHoursAsync(id, ct);
 
         return new ProjectDto(
@@ -215,11 +213,27 @@ public sealed partial class ProjectService(
         return (code, name, color, status);
     }
 
+    private IQueryable<TaskItem> GetScopedProjectTasksQuery(Guid? projectId = null)
+    {
+        var query = db.Tasks.AsNoTracking();
+
+        if (!currentUser.IsAdmin)
+        {
+            var userId = currentUser.UserId;
+            query = query.Where(t => t.UserId == userId);
+        }
+
+        if (projectId.HasValue)
+        {
+            query = query.Where(t => t.ProjectId == projectId.Value);
+        }
+
+        return query;
+    }
+
     private async Task<Dictionary<Guid, (int Count, decimal Hours)>> GetProjectStatsAsync(CancellationToken ct)
     {
-        var activeTasks = db.Tasks
-            .AsNoTracking()
-            .Where(t => t.UserId == _user.CurrentUserId);
+        var activeTasks = GetScopedProjectTasksQuery();
 
         if (db.Database.IsSqlServer())
         {
@@ -251,9 +265,7 @@ public sealed partial class ProjectService(
 
     private async Task<decimal> SumProjectHoursAsync(Guid projectId, CancellationToken ct)
     {
-        var query = db.Tasks
-            .AsNoTracking()
-            .Where(t => t.ProjectId == projectId && t.UserId == _user.CurrentUserId);
+        var query = GetScopedProjectTasksQuery(projectId);
 
         if (db.Database.IsSqlServer())
         {

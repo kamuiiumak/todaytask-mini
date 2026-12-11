@@ -1,0 +1,102 @@
+<div class="login-page">
+  <mat-card class="login-card" appearance="outlined">
+    <div class="login-card__header">
+      <div class="login-card__logo" aria-hidden="true">
+        <mat-icon>task_alt</mat-icon>
+      </div>
+      <h1 class="login-card__title">TodayTask Mini</h1>
+      <p class="login-card__subtitle">เข้าสู่ระบบเพื่อบันทึกและติดตามงานประจำวัน</p>
+    </div>
+
+    @if (submitError()) {
+      <div class="login-card__alert" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ submitError() }}</span>
+      </div>
+    }
+
+    <form [formGroup]="form" class="login-card__form" (ngSubmit)="onSubmit()">
+      <mat-form-field appearance="outline" class="login-card__field">
+        <mat-label>ชื่อผู้ใช้ (Username)</mat-label>
+        <input
+          matInput
+          formControlName="username"
+          autocomplete="username"
+          placeholder="กรอกชื่อผู้ใช้"
+        />
+        <mat-icon matPrefix aria-hidden="true">person_outline</mat-icon>
+        @if (form.controls.username.hasError('required')) {
+          <mat-error>กรุณาระบุชื่อผู้ใช้</mat-error>
+        } @else if (form.controls.username.errors?.['serverError']) {
+          <mat-error>{{ form.controls.username.errors?.['serverError'] }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="login-card__field">
+        <mat-label>รหัสผ่าน (Password)</mat-label>
+        <input
+          matInput
+          [type]="hidePassword() ? 'password' : 'text'"
+          formControlName="password"
+          autocomplete="current-password"
+          placeholder="กรอกรหัสผ่าน"
+        />
+        <mat-icon matPrefix aria-hidden="true">lock_outline</mat-icon>
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          [attr.aria-label]="hidePassword() ? 'แสดงรหัสผ่าน' : 'ซ่อนรหัสผ่าน'"
+          (click)="togglePassword()"
+        >
+          <mat-icon>{{ hidePassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
+        @if (form.controls.password.hasError('required')) {
+          <mat-error>กรุณาระบุรหัสผ่าน</mat-error>
+        } @else if (form.controls.password.errors?.['serverError']) {
+          <mat-error>{{ form.controls.password.errors?.['serverError'] }}</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="login-card__forgot-row">
+        <button
+          mat-button
+          type="button"
+          class="login-card__forgot-btn"
+          (click)="toggleForgotHint()"
+        >
+          ลืมรหัสผ่าน?
+        </button>
+      </div>
+
+      @if (showForgotHint()) {
+        <div class="login-card__hint" role="status">
+          <mat-icon aria-hidden="true">info_outline</mat-icon>
+          <span>
+            กรณีลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อขอรีเซ็ตรหัสผ่านใหม่ที่เมนู
+            <strong>จัดการผู้ใช้งาน</strong>
+          </span>
+        </div>
+      }
+
+      <button
+        mat-flat-button
+        type="submit"
+        class="login-card__submit"
+        [disabled]="loading()"
+      >
+        @if (loading()) {
+          <mat-spinner diameter="20" class="login-card__spinner" />
+        } @else {
+          <mat-icon aria-hidden="true">login</mat-icon>
+        }
+        <span>เข้าสู่ระบบ</span>
+      </button>
+    </form>
+
+    <div class="login-card__footer">
+      <span>ยังไม่มีบัญชี?</span>
+      <a routerLink="/register" class="login-card__link">สมัครสมาชิก</a>
+    </div>
+  </mat-card>
+</div>

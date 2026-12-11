@@ -1,19 +1,16 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using TodayTaskMini.Api.Common;
 using TodayTaskMini.Api.Data;
 using TodayTaskMini.Api.Dtos;
 using TodayTaskMini.Api.Entities;
-using TodayTaskMini.Api.Options;
 
 namespace TodayTaskMini.Api.Services;
 
 public sealed class CategoryService(
     AppDbContext db,
     IDateTimeProvider clock,
-    IOptions<AppUserOptions> userOptions) : ICategoryService
+    ICurrentUserService currentUser) : ICategoryService
 {
-    private readonly AppUserOptions _user = userOptions.Value;
 
     public async Task<IReadOnlyList<CategoryDto>> GetAllAsync(bool? activeOnly, CancellationToken ct = default)
     {
@@ -29,9 +26,14 @@ public sealed class CategoryService(
             .ThenBy(c => c.NameTh)
             .ToListAsync(ct);
 
-        var counts = await db.Tasks
-            .AsNoTracking()
-            .Where(t => t.UserId == _user.CurrentUserId)
+        var countsQuery = db.Tasks.AsNoTracking();
+        if (!currentUser.IsAdmin)
+        {
+            var userId = currentUser.UserId;
+            countsQuery = countsQuery.Where(t => t.UserId == userId);
+        }
+
+        var counts = await countsQuery
             .GroupBy(t => t.CategoryId)
             .Select(g => new { CategoryId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.CategoryId, x => x.Count, ct);
@@ -52,6 +54,7 @@ public sealed class CategoryService(
         await EnsureUniqueNamesAsync(nameTh, nameEn, excludeId: null, ct);
 
         var now = clock.UtcNow;
+        var actor = currentUser.Username;
         var category = new Category
         {
             Id = Guid.CreateVersion7(),
@@ -59,9 +62,9 @@ public sealed class CategoryService(
             NameEn = nameEn,
             IsActive = request.IsActive,
             CreatedAt = now,
-            CreatedBy = _user.CurrentUserId,
+            CreatedBy = actor,
             UpdatedAt = now,
-            UpdatedBy = _user.CurrentUserId
+            UpdatedBy = actor
         };
 
         db.Categories.Add(category);
@@ -89,12 +92,18 @@ public sealed class CategoryService(
         category.NameEn = nameEn;
         category.IsActive = request.IsActive;
         category.UpdatedAt = clock.UtcNow;
-        category.UpdatedBy = _user.CurrentUserId;
+        category.UpdatedBy = currentUser.Username;
 
         await db.SaveChangesAsync(ct);
 
-        var taskCount = await db.Tasks.CountAsync(
-            t => t.CategoryId == id && t.UserId == _user.CurrentUserId, ct);
+        var countQuery = db.Tasks.AsNoTracking().Where(t => t.CategoryId == id);
+        if (!currentUser.IsAdmin)
+        {
+            var userId = currentUser.UserId;
+            countQuery = countQuery.Where(t => t.UserId == userId);
+        }
+
+        var taskCount = await countQuery.CountAsync(ct);
 
         return new CategoryDto(
             category.Id,

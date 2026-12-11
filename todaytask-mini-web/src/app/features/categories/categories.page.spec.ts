@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { of, Subject, throwError } from 'rxjs';
+import { USE_MOCK_DATA } from '../../core/api/api.tokens';
 import { CategoryService } from '../../core/api/category.service';
 import { MockDataStore } from '../../core/api/mock-data.store';
 import { CategoryDto } from '../../core/models/category.model';
@@ -16,7 +17,7 @@ describe('CategoriesPage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CategoriesPage],
-      providers: [provideHttpClient()],
+      providers: [provideHttpClient(), { provide: USE_MOCK_DATA, useValue: true }],
     }).compileComponents();
 
     store = TestBed.inject(MockDataStore);

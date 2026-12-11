@@ -9,6 +9,7 @@ namespace TodayTaskMini.Api.Data;
 /// </summary>
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    public DbSet<User> Users => Set<User>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
@@ -19,6 +20,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
         var isSqlServer = Database.IsSqlServer();
 
+        modelBuilder.ApplyConfiguration(new UserConfiguration(isSqlServer));
         modelBuilder.ApplyConfiguration(new ProjectConfiguration(isSqlServer));
         modelBuilder.ApplyConfiguration(new CategoryConfiguration(isSqlServer));
         modelBuilder.ApplyConfiguration(new TaskItemConfiguration(isSqlServer));

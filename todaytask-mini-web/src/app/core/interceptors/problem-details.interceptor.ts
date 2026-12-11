@@ -61,6 +61,10 @@ export function extractProblemMessage(error: HttpErrorResponse): string {
   switch (error.status) {
     case 400:
       return 'ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง';
+    case 401:
+      return 'กรุณาเข้าสู่ระบบก่อนใช้งาน';
+    case 403:
+      return 'คุณไม่มีสิทธิ์ดำเนินการในส่วนนี้';
     case 404:
       return 'ไม่พบข้อมูลที่ต้องการ';
     case 409:

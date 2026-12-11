@@ -3,42 +3,105 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { USE_MOCK_DATA } from './core/api/api.tokens';
+import { AuthService } from './core/auth/auth.service';
+import { UserRole } from './core/models/auth.model';
 
 describe('App', () => {
   beforeEach(async () => {
+    localStorage.clear();
+
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideRouter(routes)],
+      providers: [
+        provideHttpClient(),
+        provideRouter(routes),
+        { provide: USE_MOCK_DATA, useValue: true },
+      ],
     }).compileComponents();
   });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    expect(fixture.componentInstance).toBeTruthy();
+  afterEach(() => {
+    localStorage.clear();
   });
 
-  it('should render the 4 navigation menu items', async () => {
+  function signInAs(role: UserRole): void {
+    const auth = TestBed.inject(AuthService);
+    auth.setSession({
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      user: {
+        id: role === 'admin' ? 'u-admin' : 'u-001',
+        username: role === 'admin' ? 'admin' : 'user01',
+        displayName: role === 'admin' ? 'ผู้ดูแลระบบ' : 'ธนกร ส.',
+        role,
+      },
+    });
+  }
+
+  it('should create the app and redirect unauthenticated users to /login', async () => {
+    const router = TestBed.inject(Router);
     const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await router.navigateByUrl('/today');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(router.url).toMatch(/^\/login(\?|$)/);
+  });
+
+  it('should render only employee menu items for role "user" and block /projects & /categories', async () => {
+    signInAs('user');
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(App);
+
+    await router.navigateByUrl('/today');
     fixture.detectChanges();
     await fixture.whenStable();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('วันนี้');
     expect(text).toContain('งานทั้งหมด');
-    expect(text).toContain('จัดการโครงการ');
-    expect(text).toContain('หมวดหมู่งาน');
-  });
+    expect(text).not.toContain('จัดการโครงการ');
+    expect(text).not.toContain('หมวดหมู่งาน');
+    expect(text).not.toContain('จัดการผู้ใช้งาน');
+    expect(text).toContain('เปลี่ยนรหัสผ่าน');
+    expect(text).toContain('ธนกร ส.');
 
-  it('should redirect root path to /today and lazy-load all 4 routes', async () => {
-    const router = TestBed.inject(Router);
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-
-    await router.navigateByUrl('/');
+    // Direct navigation to admin-only routes redirects back to /today
+    await router.navigateByUrl('/projects');
     fixture.detectChanges();
     await fixture.whenStable();
-    // หน้า /today จะเติม ?date=yyyy-MM-dd ลง URL เอง จึงตรวจเฉพาะส่วน path
     expect(router.url).toMatch(/^\/today(\?|$)/);
+
+    await router.navigateByUrl('/categories');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(router.url).toMatch(/^\/today(\?|$)/);
+
+    await router.navigateByUrl('/users');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(router.url).toMatch(/^\/today(\?|$)/);
+  });
+
+  it('should render all 5 navigation menu items across 2 sections for role "admin" and allow all routes', async () => {
+    signInAs('admin');
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(App);
+
+    await router.navigateByUrl('/today');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('เมนูงาน');
+    expect(text).toContain('ผู้ดูแลระบบ');
+    expect(text).toContain('วันนี้');
+    expect(text).toContain('งานทั้งหมด');
+    expect(text).toContain('จัดการโครงการ');
+    expect(text).toContain('หมวดหมู่งาน');
+    expect(text).toContain('จัดการผู้ใช้งาน');
 
     await router.navigateByUrl('/tasks');
     expect(router.url).toBe('/tasks');
@@ -48,5 +111,8 @@ describe('App', () => {
 
     await router.navigateByUrl('/categories');
     expect(router.url).toBe('/categories');
+
+    await router.navigateByUrl('/users');
+    expect(router.url).toBe('/users');
   });
 });

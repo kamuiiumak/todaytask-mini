@@ -11,7 +11,7 @@ namespace TodayTaskMini.Tests;
 public sealed class TaskServiceTests
 {
     private static TaskService CreateService(TestDbScope scope)
-        => new(scope.Db, scope.Clock, scope.RulesOptions, scope.UserOptions);
+        => new(scope.Db, scope.Clock, scope.RulesOptions, scope.CurrentUser);
 
     [Fact]
     public async Task CreateAsync_ValidatesCoreRules_R1ToR6()
@@ -274,20 +274,25 @@ public sealed class TaskServiceTests
     }
 
     [Fact]
-    public async Task DbSeeder_SeedsB4DatasetIdempotentlyWithAllStatusesAndAdminZeroTasks()
+    public async Task DbSeeder_SeedsB4DatasetIdempotentlyWithAllStatusesAndPerUserSeparation()
     {
         using var scope = new TestDbScope();
 
-        await DbSeeder.SeedAsync(scope.Db, scope.Clock, scope.UserOptions.Value);
-        await DbSeeder.SeedAsync(scope.Db, scope.Clock, scope.UserOptions.Value); // Second run is idempotent
+        await DbSeeder.SeedAsync(scope.Db, scope.Clock);
+        await DbSeeder.SeedAsync(scope.Db, scope.Clock); // Second run is idempotent
 
+        Assert.Equal(3, await scope.Db.Users.CountAsync());
         Assert.Equal(3, await scope.Db.Projects.CountAsync());
         Assert.Equal(5, await scope.Db.Categories.CountAsync());
-        Assert.Equal(22, await scope.Db.Tasks.CountAsync());
+        Assert.Equal(24, await scope.Db.Tasks.CountAsync());
+
+        var user01 = await scope.Db.Users.FirstAsync(u => u.Username == "user01");
+        var user02 = await scope.Db.Users.FirstAsync(u => u.Username == "user02");
+        scope.SwitchUser(user01);
 
         var taskService = CreateService(scope);
         var summary = await taskService.GetSummaryAsync(null, null, null);
-        Assert.Equal(22, summary.Total);
+        Assert.Equal(15, summary.Total);
         Assert.True(summary.Active > 0);
         Assert.True(summary.Completed > 0);
         Assert.True(summary.Pending > 0);
@@ -302,16 +307,21 @@ public sealed class TaskServiceTests
         });
         Assert.Equal(5, sortedAsc.Items.Count);
         Assert.True(sortedAsc.Items[0].Duration <= sortedAsc.Items[1].Duration);
-        Assert.Equal(22, sortedAsc.TotalItems);
+        Assert.Equal(15, sortedAsc.TotalItems);
 
         // Search by project code via 'q'
         var filteredByCode = await taskService.GetPagedAsync(new TaskQueryParams { Q = "BT-OLD" });
-        Assert.Equal(3, filteredByCode.TotalItems);
+        Assert.Equal(2, filteredByCode.TotalItems);
+
+        // Switching to user02 shows only user02's isolated 9 tasks
+        scope.SwitchUser(user02);
+        var user02Summary = await taskService.GetSummaryAsync(null, null, null);
+        Assert.Equal(9, user02Summary.Total);
 
         // Category 'Admin' must have 0 tasks so C2 delete works
-        var categoryService = new CategoryService(scope.Db, scope.Clock, scope.UserOptions);
+        var categoryService = new CategoryService(scope.Db, scope.Clock, scope.CurrentUser);
         var categories = await categoryService.GetAllAsync(null);
-        var admin = Assert.Single(categories, c => c.NameEn == "Admin");
-        Assert.Equal(0, admin.TaskCount);
+        var adminCategory = Assert.Single(categories, c => c.NameEn == "Admin");
+        Assert.Equal(0, adminCategory.TaskCount);
     }
 }
