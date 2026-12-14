@@ -9,8 +9,8 @@
 
   <div class="sidenav__sections">
     <div class="sidenav__group">
-      <p class="sidenav__section-label">เมนูงาน</p>
-      <mat-nav-list class="sidenav__list" aria-label="เมนูงาน">
+      <p class="sidenav__section-label">{{ 'nav.sectionWork' | t }}</p>
+      <mat-nav-list class="sidenav__list" [attr.aria-label]="'nav.sectionWork' | t">
         @for (item of userNavItems; track item.route) {
           <a
             mat-list-item
@@ -20,7 +20,7 @@
             (click)="itemSelect.emit()"
           >
             <mat-icon matListItemIcon aria-hidden="true">{{ item.icon }}</mat-icon>
-            <span matListItemTitle>{{ item.label }}</span>
+            <span matListItemTitle>{{ item.labelKey | t }}</span>
           </a>
         }
       </mat-nav-list>
@@ -28,8 +28,8 @@
 
     @if (isAdmin()) {
       <div class="sidenav__group sidenav__group--admin">
-        <p class="sidenav__section-label">ผู้ดูแลระบบ</p>
-        <mat-nav-list class="sidenav__list" aria-label="เมนูผู้ดูแลระบบ">
+        <p class="sidenav__section-label">{{ 'nav.sectionAdmin' | t }}</p>
+        <mat-nav-list class="sidenav__list" [attr.aria-label]="'nav.sectionAdmin' | t">
           @for (item of adminNavItems; track item.route) {
             <a
               mat-list-item
@@ -39,7 +39,16 @@
               (click)="itemSelect.emit()"
             >
               <mat-icon matListItemIcon aria-hidden="true">{{ item.icon }}</mat-icon>
-              <span matListItemTitle>{{ item.label }}</span>
+              <span matListItemTitle>{{ item.labelKey | t }}</span>
+              @if (item.route === '/support-requests' && pendingSupportCount() > 0) {
+                <span
+                  matListItemMeta
+                  class="sidenav__badge"
+                  [attr.aria-label]="'nav.pendingRequestsAria' | t"
+                >
+                  {{ pendingSupportCount() }}
+                </span>
+              }
             </a>
           }
         </mat-nav-list>
@@ -74,7 +83,7 @@
         (click)="onLogout()"
       >
         <mat-icon aria-hidden="true">logout</mat-icon>
-        <span>ออกจากระบบ</span>
+        <span>{{ 'nav.logout' | t }}</span>
       </button>
     </div>
   }

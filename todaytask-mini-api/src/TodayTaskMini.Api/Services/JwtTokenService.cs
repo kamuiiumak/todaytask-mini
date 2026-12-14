@@ -31,6 +31,7 @@ public sealed class JwtTokenService(
             new(ClaimTypes.Name, user.Username),
             new("display_name", user.DisplayName),
             new(ClaimTypes.Role, user.Role),
+            new(AuthSessionStamp.ClaimType, AuthSessionStamp.Compute(user.Role, user.PasswordHash)),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 

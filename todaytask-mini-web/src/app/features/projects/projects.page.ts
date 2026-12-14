@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   OnInit,
@@ -17,6 +18,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subscription } from 'rxjs';
 import { ProjectService } from '../../core/api/project.service';
+import { I18nService, TranslatePipe, TranslationKey } from '../../core/i18n';
 import { ProjectDto, ProjectStatus } from '../../core/models/project.model';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 import {
@@ -39,6 +41,7 @@ import { PROJECT_STATUS_META, PROJECT_STATUS_OPTIONS, ProjectStatusMeta } from '
     MatTableModule,
     MatTooltipModule,
     EmptyStateComponent,
+    TranslatePipe,
   ],
   templateUrl: './projects.page.html',
   styleUrl: './projects.page.scss',
@@ -49,6 +52,7 @@ export class ProjectsPage implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly i18n = inject(I18nService);
 
   private activeLoadSub?: Subscription;
 
@@ -62,7 +66,12 @@ export class ProjectsPage implements OnInit {
     'actions',
   ];
 
-  protected readonly statusOptions = PROJECT_STATUS_OPTIONS;
+  protected readonly statusOptions = computed<readonly ProjectStatusMeta[]>(() =>
+    PROJECT_STATUS_OPTIONS.map((opt) => ({
+      ...opt,
+      label: this.i18n.t(`projectStatus.${opt.value}` as TranslationKey),
+    })),
+  );
 
   protected readonly selectedStatus = signal<ProjectStatus | ''>('');
   protected readonly projects = signal<ProjectDto[]>([]);
@@ -80,7 +89,11 @@ export class ProjectsPage implements OnInit {
   }
 
   protected getStatusMeta(status: ProjectStatus): ProjectStatusMeta {
-    return PROJECT_STATUS_META[status];
+    const base = PROJECT_STATUS_META[status];
+    return {
+      ...base,
+      label: this.i18n.t(`projectStatus.${status}` as TranslationKey),
+    };
   }
 
   protected loadProjects(): void {

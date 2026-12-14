@@ -18,6 +18,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subscription } from 'rxjs';
 import { CategoryService } from '../../core/api/category.service';
 import { CATEGORY_RULES } from '../../core/config/task-rules';
+import { TranslatePipe } from '../../core/i18n';
 import { CategoryDto } from '../../core/models/category.model';
 import { ProblemDetails } from '../../core/models/common.model';
 import {
@@ -43,6 +44,7 @@ import {
     MatTableModule,
     MatTooltipModule,
     EmptyStateComponent,
+    TranslatePipe,
   ],
   templateUrl: './categories.page.html',
   styleUrl: './categories.page.scss',

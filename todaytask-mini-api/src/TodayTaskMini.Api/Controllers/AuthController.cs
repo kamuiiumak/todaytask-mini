@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using TodayTaskMini.Api.Common;
 using TodayTaskMini.Api.Dtos;
 using TodayTaskMini.Api.Services;
@@ -19,10 +20,12 @@ public sealed class AuthController(
         => Ok(new PublicKeyResponse(rsaEncryptionService.PublicKeyPem, "RSA-OAEP-256"));
 
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicyNames.AuthLogin)]
     [HttpPost("login")]
     [ProducesResponseType<AuthSessionResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<AuthSessionResponse>> Login(
         [FromBody] LoginRequest request,
         CancellationToken ct)
@@ -33,10 +36,12 @@ public sealed class AuthController(
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicyNames.AuthRegister)]
     [HttpPost("register")]
     [ProducesResponseType<AuthSessionResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<AuthSessionResponse>> Register(
         [FromBody] RegisterRequest request,
         CancellationToken ct)

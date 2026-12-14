@@ -107,13 +107,13 @@ public sealed class TaskItemConfiguration(bool isSqlServer) : IEntityTypeConfigu
         builder.Property(t => t.CreatedBy)
             .HasColumnName("created_by")
             .HasMaxLength(50)
-            .HasDefaultValue("u-001")
+            .HasDefaultValue("system")
             .IsRequired();
 
         builder.Property(t => t.UpdatedBy)
             .HasColumnName("updated_by")
             .HasMaxLength(50)
-            .HasDefaultValue("u-001")
+            .HasDefaultValue("system")
             .IsRequired();
 
         builder.HasOne(t => t.User)

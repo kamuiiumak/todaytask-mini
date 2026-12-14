@@ -1,11 +1,15 @@
 <div class="register-page">
   <mat-card class="register-card" appearance="outlined">
+    <div class="register-card__topbar">
+      <app-language-switcher [compact]="true" />
+    </div>
+
     <div class="register-card__header">
       <div class="register-card__logo" aria-hidden="true">
         <mat-icon>person_add</mat-icon>
       </div>
-      <h1 class="register-card__title">สมัครสมาชิก</h1>
-      <p class="register-card__subtitle">สร้างบัญชีพนักงานใหม่สำหรับใช้งาน TodayTask Mini</p>
+      <h1 class="register-card__title">{{ 'register.title' | t }}</h1>
+      <p class="register-card__subtitle">{{ 'register.subtitle' | t }}</p>
     </div>
 
     @if (submitError()) {
@@ -17,92 +21,92 @@
 
     <form [formGroup]="form" class="register-card__form" (ngSubmit)="onSubmit()">
       <mat-form-field appearance="outline" class="register-card__field">
-        <mat-label>ชื่อที่แสดง (Display Name)</mat-label>
+        <mat-label>{{ 'register.displayNameLabel' | t }}</mat-label>
         <input
           matInput
           formControlName="displayName"
           autocomplete="name"
-          placeholder="เช่น สมชาย ใจดี"
+          [placeholder]="'register.displayNamePlaceholder' | t"
         />
         <mat-icon matPrefix aria-hidden="true">badge</mat-icon>
         @if (form.controls.displayName.hasError('required')) {
-          <mat-error>กรุณาระบุชื่อที่แสดง</mat-error>
+          <mat-error>{{ 'register.displayNameRequired' | t }}</mat-error>
         } @else if (form.controls.displayName.hasError('minlength')) {
-          <mat-error>ชื่อที่แสดงต้องมีอย่างน้อย 2 ตัวอักษร</mat-error>
+          <mat-error>{{ 'register.displayNameMin' | t }}</mat-error>
         } @else if (form.controls.displayName.errors?.['serverError']) {
           <mat-error>{{ form.controls.displayName.errors?.['serverError'] }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="register-card__field">
-        <mat-label>ชื่อผู้ใช้ (Username)</mat-label>
+        <mat-label>{{ 'register.usernameLabel' | t }}</mat-label>
         <input
           matInput
           formControlName="username"
           autocomplete="username"
-          placeholder="เช่น emp03 (a-z, 0-9, ., _, -)"
+          [placeholder]="'register.usernamePlaceholder' | t"
         />
         <mat-icon matPrefix aria-hidden="true">person_outline</mat-icon>
         @if (form.controls.username.hasError('required')) {
-          <mat-error>กรุณาระบุชื่อผู้ใช้</mat-error>
+          <mat-error>{{ 'register.usernameRequired' | t }}</mat-error>
         } @else if (form.controls.username.hasError('pattern')) {
-          <mat-error>ใช้ได้เฉพาะ a-z, 0-9, ., _, - ความยาว 3-50 ตัวอักษร</mat-error>
+          <mat-error>{{ 'register.usernamePattern' | t }}</mat-error>
         } @else if (form.controls.username.errors?.['serverError']) {
           <mat-error>{{ form.controls.username.errors?.['serverError'] }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="register-card__field">
-        <mat-label>รหัสผ่าน (Password)</mat-label>
+        <mat-label>{{ 'register.passwordLabel' | t }}</mat-label>
         <input
           matInput
           [type]="hidePassword() ? 'password' : 'text'"
           formControlName="password"
           autocomplete="new-password"
-          placeholder="อย่างน้อย 8 ตัวอักษร"
+          [placeholder]="'register.passwordPlaceholder' | t"
         />
         <mat-icon matPrefix aria-hidden="true">lock_outline</mat-icon>
         <button
           mat-icon-button
           matSuffix
           type="button"
-          [attr.aria-label]="hidePassword() ? 'แสดงรหัสผ่าน' : 'ซ่อนรหัสผ่าน'"
+          [attr.aria-label]="hidePassword() ? ('login.showPassword' | t) : ('login.hidePassword' | t)"
           (click)="togglePassword()"
         >
           <mat-icon>{{ hidePassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
         </button>
         @if (form.controls.password.hasError('required')) {
-          <mat-error>กรุณาระบุรหัสผ่าน</mat-error>
+          <mat-error>{{ 'register.passwordRequired' | t }}</mat-error>
         } @else if (form.controls.password.hasError('minlength')) {
-          <mat-error>รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร</mat-error>
+          <mat-error>{{ 'register.passwordMin' | t }}</mat-error>
         } @else if (form.controls.password.errors?.['serverError']) {
           <mat-error>{{ form.controls.password.errors?.['serverError'] }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="register-card__field">
-        <mat-label>ยืนยันรหัสผ่าน</mat-label>
+        <mat-label>{{ 'register.confirmPasswordLabel' | t }}</mat-label>
         <input
           matInput
           [type]="hideConfirm() ? 'password' : 'text'"
           formControlName="confirmPassword"
           autocomplete="new-password"
-          placeholder="พิมพ์รหัสผ่านอีกครั้ง"
+          [placeholder]="'register.confirmPasswordPlaceholder' | t"
         />
         <mat-icon matPrefix aria-hidden="true">lock_reset</mat-icon>
         <button
           mat-icon-button
           matSuffix
           type="button"
-          [attr.aria-label]="hideConfirm() ? 'แสดงรหัสผ่าน' : 'ซ่อนรหัสผ่าน'"
+          [attr.aria-label]="hideConfirm() ? ('login.showPassword' | t) : ('login.hidePassword' | t)"
           (click)="toggleConfirm()"
         >
           <mat-icon>{{ hideConfirm() ? 'visibility_off' : 'visibility' }}</mat-icon>
         </button>
         @if (form.controls.confirmPassword.hasError('required')) {
-          <mat-error>กรุณายืนยันรหัสผ่าน</mat-error>
+          <mat-error>{{ 'register.confirmPasswordRequired' | t }}</mat-error>
         } @else if (form.controls.confirmPassword.hasError('mismatch')) {
-          <mat-error>รหัสผ่านทั้งสองช่องไม่ตรงกัน</mat-error>
+          <mat-error>{{ 'register.confirmPasswordMismatch' | t }}</mat-error>
         }
       </mat-form-field>
 
@@ -117,13 +121,13 @@
         } @else {
           <mat-icon aria-hidden="true">person_add</mat-icon>
         }
-        <span>สมัครสมาชิก</span>
+        <span>{{ 'register.submit' | t }}</span>
       </button>
     </form>
 
     <div class="register-card__footer">
-      <span>มีบัญชีอยู่แล้ว?</span>
-      <a routerLink="/login" class="register-card__link">เข้าสู่ระบบ</a>
+      <span>{{ 'register.hasAccount' | t }}</span>
+      <a routerLink="/login" class="register-card__link">{{ 'register.loginLink' | t }}</a>
     </div>
   </mat-card>
 </div>

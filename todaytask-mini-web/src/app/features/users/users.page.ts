@@ -17,6 +17,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subscription } from 'rxjs';
 import { UserAdminService } from '../../core/api/user-admin.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { TranslatePipe } from '../../core/i18n';
 import { UserAdminDto } from '../../core/models/user-admin.model';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 import {
@@ -37,6 +38,7 @@ import {
     MatTableModule,
     MatTooltipModule,
     EmptyStateComponent,
+    TranslatePipe,
   ],
   templateUrl: './users.page.html',
   styleUrl: './users.page.scss',

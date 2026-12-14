@@ -1,6 +1,9 @@
+using System.Globalization;
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using TodayTaskMini.Api.Common;
@@ -41,9 +44,11 @@ builder.Services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 builder.Services.AddSingleton<IPasswordHashService, Pbkdf2PasswordHashService>();
 builder.Services.AddSingleton<IRsaEncryptionService, RsaEncryptionService>();
 builder.Services.AddScoped<ICurrentUserService, HttpContextCurrentUserService>();
+builder.Services.AddScoped<IAuthSessionValidator, AuthSessionValidator>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
+builder.Services.AddScoped<ISupportRequestService, SupportRequestService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
@@ -80,17 +85,49 @@ builder.Services
 
                 return Task.CompletedTask;
             },
+            OnTokenValidated = async context =>
+            {
+                if (context.Principal is null)
+                {
+                    context.Fail("กรุณาเข้าสู่ระบบก่อนใช้งาน");
+                    return;
+                }
+
+                var validator = context.HttpContext.RequestServices
+                    .GetRequiredService<IAuthSessionValidator>();
+                var result = await validator.ValidateAsync(
+                    context.Principal,
+                    context.HttpContext.RequestAborted);
+
+                if (!result.IsValid)
+                {
+                    context.Response.Cookies.Delete(
+                        AuthCookieDefaults.AccessTokenCookieName,
+                        new CookieOptions
+                        {
+                            HttpOnly = true,
+                            Secure = context.Request.IsHttps,
+                            SameSite = SameSiteMode.Lax,
+                            Path = "/"
+                        });
+                    context.HttpContext.Items["AuthFailureDetail"] = result.FailureDetail;
+                    context.Fail(result.FailureDetail ?? "กรุณาเข้าสู่ระบบใหม่");
+                }
+            },
             OnChallenge = async context =>
             {
                 context.HandleResponse();
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 context.Response.ContentType = "application/problem+json";
 
+                var detail = context.HttpContext.Items["AuthFailureDetail"] as string
+                    ?? "กรุณาเข้าสู่ระบบก่อนใช้งาน";
+
                 var problem = new ProblemDetails
                 {
                     Status = StatusCodes.Status401Unauthorized,
                     Title = "ไม่ได้รับอนุญาต",
-                    Detail = "กรุณาเข้าสู่ระบบก่อนใช้งาน",
+                    Detail = detail,
                     Instance = context.HttpContext.Request.Path
                 };
 
@@ -117,6 +154,65 @@ builder.Services
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.OnRejected = async (context, ct) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        }
+
+        context.HttpContext.Response.ContentType = "application/problem+json";
+
+        var problem = new ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Title = "ส่งคำขอถี่เกินไป",
+            Detail = "คุณส่งคำขอเกินจำนวนที่กำหนด กรุณารอสักครู่แล้วลองใหม่อีกครั้ง",
+            Instance = context.HttpContext.Request.Path
+        };
+
+        await context.HttpContext.Response.WriteAsJsonAsync(problem, ct);
+    };
+
+    options.AddPolicy(RateLimitPolicyNames.AuthLogin, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    options.AddPolicy(RateLimitPolicyNames.AuthRegister, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    options.AddPolicy(RateLimitPolicyNames.SupportRequestCreate, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
@@ -191,6 +287,7 @@ else
 }
 
 app.UseCors("Frontend");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

@@ -48,13 +48,13 @@ public sealed class CategoryConfiguration(bool isSqlServer) : IEntityTypeConfigu
         builder.Property(c => c.CreatedBy)
             .HasColumnName("created_by")
             .HasMaxLength(50)
-            .HasDefaultValue("u-001")
+            .HasDefaultValue("system")
             .IsRequired();
 
         builder.Property(c => c.UpdatedBy)
             .HasColumnName("updated_by")
             .HasMaxLength(50)
-            .HasDefaultValue("u-001")
+            .HasDefaultValue("system")
             .IsRequired();
 
         builder.HasIndex(c => c.NameTh)
@@ -64,5 +64,8 @@ public sealed class CategoryConfiguration(bool isSqlServer) : IEntityTypeConfigu
         builder.HasIndex(c => c.NameEn)
             .HasDatabaseName("UX_categories_name_en")
             .IsUnique();
+
+        builder.HasIndex(c => c.IsActive)
+            .HasDatabaseName("IX_categories_is_active");
     }
 }

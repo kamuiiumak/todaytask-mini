@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -58,6 +58,7 @@ describe('TasksPage', () => {
       host: harness.routeNativeElement as HTMLElement,
       router: TestBed.inject(Router),
       dialog: routeDebugEl?.injector.get(MatDialog),
+      snackBar,
     };
   }
 
@@ -210,7 +211,9 @@ describe('TasksPage', () => {
   });
 
   it('should close pending tasks with duration > 0 in 1 click, open dialog for 0h tasks, and hide button when closed', async () => {
-    const pendingTasks = store.tasks.filter((t) => t.status === 'pending');
+    const pendingTasks = store.activeTaskRecords
+      .map((t) => store.enrichTask(t, today))
+      .filter((t) => t.status === 'pending');
     const firstPending = pendingTasks[0];
     const zeroPending = pendingTasks[1];
     store.tasks = store.tasks.map((t) => (t.id === zeroPending.id ? { ...t, duration: 0 } : t));
@@ -255,5 +258,74 @@ describe('TasksPage', () => {
     host.querySelector<HTMLButtonElement>('.summary-card[data-status="completed"]')?.click();
     await settle(harness);
     expect(host.querySelectorAll('.tasks-page__complete-btn')).toHaveLength(0);
+  });
+
+  it('should show Thai ProblemDetails on 1-click completion errors and open dialog only on 400', async () => {
+    const { harness, host, dialog, snackBar } = await openTasks('/tasks?status=pending');
+    const openDialogSpy = vi.spyOn(dialog!, 'open').mockReturnValue({
+      afterClosed: () => of(undefined),
+    } as unknown as MatDialogRef<unknown, TaskDto>);
+    const getTasksSpy = vi.spyOn(taskService, 'getTasks');
+
+    const completeSpy = vi.spyOn(taskService, 'completeTask').mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            statusText: 'Conflict',
+            error: {
+              status: 409,
+              title: 'ข้อมูลขัดแย้งกับเงื่อนไขระบบ',
+              detail: 'งานนี้ปิดแล้ว ไม่สามารถดำเนินการซ้ำได้',
+            },
+          }),
+      ),
+    );
+
+    host.querySelector<HTMLButtonElement>('.tasks-page__complete-btn')?.click();
+    await settle(harness);
+
+    expect(completeSpy).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ duration: expect.any(Number) }),
+      { skipErrorSnackbar: true },
+    );
+    expect(snackBar?.open).toHaveBeenCalledWith(
+      'งานนี้ปิดแล้ว ไม่สามารถดำเนินการซ้ำได้',
+      'ปิด',
+      { duration: 4000 },
+    );
+    expect(openDialogSpy).not.toHaveBeenCalled();
+    expect(getTasksSpy).toHaveBeenCalledTimes(1);
+
+    completeSpy.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            statusText: 'Bad Request',
+            error: {
+              status: 400,
+              title: 'ข้อมูลไม่ถูกต้อง',
+              detail: 'รวมเวลาทำงานรายวันเกิน 14 ชั่วโมง',
+            },
+          }),
+      ),
+    );
+
+    host.querySelector<HTMLButtonElement>('.tasks-page__complete-btn')?.click();
+    await settle(harness);
+
+    expect(snackBar?.open).toHaveBeenCalledWith(
+      'รวมเวลาทำงานรายวันเกิน 14 ชั่วโมง',
+      'ปิด',
+      { duration: 4000 },
+    );
+    expect(openDialogSpy).toHaveBeenCalledWith(
+      CompleteTaskDialogComponent,
+      expect.objectContaining({
+        data: expect.objectContaining({ task: expect.any(Object) }),
+      }),
+    );
   });
 });

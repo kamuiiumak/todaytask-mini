@@ -7,6 +7,8 @@ import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
+import { TranslatePipe } from '../../core/i18n';
+import { LanguageSwitcherComponent } from '../../shared/language-switcher/language-switcher.component';
 import { SidenavComponent } from '../sidenav/sidenav.component';
 
 @Component({
@@ -19,6 +21,8 @@ import { SidenavComponent } from '../sidenav/sidenav.component';
     MatIconModule,
     RouterOutlet,
     SidenavComponent,
+    LanguageSwitcherComponent,
+    TranslatePipe,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',

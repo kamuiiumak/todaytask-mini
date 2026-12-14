@@ -1,0 +1,36 @@
+<div
+  class="lang-switcher"
+  [class.lang-switcher--compact]="compact()"
+  role="group"
+  [attr.aria-label]="i18n.t('lang.switchAria')"
+>
+  @if (!compact()) {
+    <span class="lang-switcher__label">
+      <mat-icon aria-hidden="true">translate</mat-icon>
+      <span>{{ i18n.t('lang.label') }}</span>
+    </span>
+  }
+
+  <div class="lang-switcher__pills">
+    <button
+      type="button"
+      class="lang-switcher__btn"
+      [class.lang-switcher__btn--active]="i18n.lang() === 'th'"
+      [attr.aria-pressed]="i18n.lang() === 'th'"
+      [attr.aria-label]="i18n.t('lang.switchToTh')"
+      (click)="select('th')"
+    >
+      TH
+    </button>
+    <button
+      type="button"
+      class="lang-switcher__btn"
+      [class.lang-switcher__btn--active]="i18n.lang() === 'en'"
+      [attr.aria-pressed]="i18n.lang() === 'en'"
+      [attr.aria-label]="i18n.t('lang.switchToEn')"
+      (click)="select('en')"
+    >
+      EN
+    </button>
+  </div>
+</div>

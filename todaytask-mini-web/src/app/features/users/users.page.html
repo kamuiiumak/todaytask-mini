@@ -1,9 +1,9 @@
 <section class="users-page">
   <header class="users-page__header">
     <div>
-      <h1 class="users-page__title">จัดการผู้ใช้งาน</h1>
+      <h1 class="users-page__title">{{ 'users.title' | t }}</h1>
       <p class="users-page__subtitle">
-        รีเซ็ตรหัสผ่านให้พนักงานที่ลืมรหัสผ่าน และเปิด/ปิดการใช้งานบัญชี
+        {{ 'users.subtitle' | t }}
       </p>
     </div>
   </header>
@@ -11,71 +11,71 @@
   @if (loading()) {
     <div class="users-page__state" role="status" aria-live="polite">
       <mat-spinner diameter="40" />
-      <p>กำลังโหลดข้อมูลผู้ใช้งาน...</p>
+      <p>{{ 'users.loading' | t }}</p>
     </div>
   } @else if (errorMessage()) {
     <div class="users-page__error" role="alert">
       <mat-icon class="users-page__error-icon" aria-hidden="true">error_outline</mat-icon>
-      <h3>เกิดข้อผิดพลาด</h3>
+      <h3>{{ 'common.errorTitle' | t }}</h3>
       <p>{{ errorMessage() }}</p>
       <button mat-stroked-button type="button" (click)="loadUsers()">
         <mat-icon aria-hidden="true">refresh</mat-icon>
-        <span>ลองใหม่</span>
+        <span>{{ 'common.retry' | t }}</span>
       </button>
     </div>
   } @else if (users().length === 0) {
     <app-empty-state
       icon="manage_accounts"
-      title="ยังไม่มีผู้ใช้งานในระบบ"
-      description="เมื่อมีบัญชีผู้ใช้งาน รายชื่อจะแสดงที่นี่"
+      [title]="'users.emptyTitle' | t"
+      [description]="'users.emptyDesc' | t"
     />
   } @else {
     <div class="users-page__table-wrapper">
       <table mat-table [dataSource]="users()" class="users-page__table">
         <ng-container matColumnDef="username">
-          <th mat-header-cell *matHeaderCellDef>ชื่อผู้ใช้</th>
+          <th mat-header-cell *matHeaderCellDef>{{ 'users.colUsername' | t }}</th>
           <td mat-cell *matCellDef="let user">
             <span class="users-page__username">&#64;{{ user.username }}</span>
             @if (isSelf(user)) {
-              <span class="users-page__self-tag">คุณ</span>
+              <span class="users-page__self-tag">{{ 'users.selfTag' | t }}</span>
             }
           </td>
         </ng-container>
 
         <ng-container matColumnDef="displayName">
-          <th mat-header-cell *matHeaderCellDef>ชื่อที่แสดง</th>
+          <th mat-header-cell *matHeaderCellDef>{{ 'users.colDisplayName' | t }}</th>
           <td mat-cell *matCellDef="let user">{{ user.displayName }}</td>
         </ng-container>
 
         <ng-container matColumnDef="role">
-          <th mat-header-cell *matHeaderCellDef>บทบาท</th>
+          <th mat-header-cell *matHeaderCellDef>{{ 'users.colRole' | t }}</th>
           <td mat-cell *matCellDef="let user">
             <span
               class="users-page__role-badge"
               [class.users-page__role-badge--admin]="user.role === 'admin'"
             >
-              {{ user.role === 'admin' ? 'ผู้ดูแลระบบ' : 'พนักงาน' }}
+              {{ (user.role === 'admin' ? 'nav.roleAdmin' : 'nav.roleUser') | t }}
             </span>
           </td>
         </ng-container>
 
         <ng-container matColumnDef="taskCount">
-          <th mat-header-cell *matHeaderCellDef class="users-page__num-col">จำนวนงาน</th>
+          <th mat-header-cell *matHeaderCellDef class="users-page__num-col">{{ 'users.colTaskCount' | t }}</th>
           <td mat-cell *matCellDef="let user" class="users-page__num-col">
             {{ user.taskCount }}
           </td>
         </ng-container>
 
         <ng-container matColumnDef="isActive">
-          <th mat-header-cell *matHeaderCellDef class="users-page__center-col">เปิดใช้งาน</th>
+          <th mat-header-cell *matHeaderCellDef class="users-page__center-col">{{ 'users.colIsActive' | t }}</th>
           <td mat-cell *matCellDef="let user" class="users-page__center-col">
             <span
-              [matTooltip]="isSelf(user) ? 'ไม่สามารถปิดใช้งานบัญชีของตนเองได้' : ''"
+              [matTooltip]="isSelf(user) ? ('users.selfDisableTooltip' | t) : ''"
             >
               <mat-slide-toggle
                 [checked]="user.isActive"
                 [disabled]="isSelf(user) || isToggling(user.id)"
-                [attr.aria-label]="'เปิด/ปิดใช้งานบัญชี ' + user.username"
+                [attr.aria-label]="'users.toggleAria' | t: { username: user.username }"
                 (change)="onToggleActive(user, $event)"
               />
             </span>
@@ -83,7 +83,7 @@
         </ng-container>
 
         <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef class="users-page__actions-col">จัดการ</th>
+          <th mat-header-cell *matHeaderCellDef class="users-page__actions-col">{{ 'common.actions' | t }}</th>
           <td mat-cell *matCellDef="let user" class="users-page__actions-col">
             <button
               mat-stroked-button
@@ -92,7 +92,7 @@
               (click)="openResetPasswordDialog(user)"
             >
               <mat-icon aria-hidden="true">lock_reset</mat-icon>
-              <span>รีเซ็ตรหัสผ่าน</span>
+              <span>{{ 'users.resetPassword' | t }}</span>
             </button>
           </td>
         </ng-container>

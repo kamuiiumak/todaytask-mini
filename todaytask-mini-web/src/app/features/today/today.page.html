@@ -1,11 +1,11 @@
 <section class="today-page">
   <header class="today-page__header">
-    <h1 class="today-page__title">วันนี้</h1>
+    <h1 class="today-page__title">{{ 'today.title' | t }}</h1>
   </header>
 
-  <nav class="date-nav" aria-label="เลือกวันที่">
-    <button mat-icon-button type="button" class="date-nav__prev" aria-label="วันก่อนหน้า" matTooltip="วันก่อนหน้า"
-      (click)="goToPreviousDay()">
+  <nav class="date-nav" [attr.aria-label]="'today.dateNavAria' | t">
+    <button mat-icon-button type="button" class="date-nav__prev" [attr.aria-label]="'today.prevDay' | t"
+      [matTooltip]="'today.prevDay' | t" (click)="goToPreviousDay()">
       <mat-icon>chevron_left</mat-icon>
     </button>
 
@@ -13,35 +13,35 @@
       <span class="date-nav__date">{{ displayDate() }}</span>
     </div>
 
-    <button mat-icon-button type="button" class="date-nav__next" aria-label="วันถัดไป" matTooltip="วันถัดไป"
-      (click)="goToNextDay()">
+    <button mat-icon-button type="button" class="date-nav__next" [attr.aria-label]="'today.nextDay' | t"
+      [matTooltip]="'today.nextDay' | t" [disabled]="isToday()" (click)="goToNextDay()">
       <mat-icon>chevron_right</mat-icon>
     </button>
 
     <button mat-stroked-button type="button" class="date-nav__today" [disabled]="isToday()" (click)="goToToday()">
-      วันนี้
+      {{ 'today.todayBtn' | t }}
     </button>
   </nav>
 
   @if (status() === 'loading') {
   <div class="today-page__state" role="status" aria-live="polite">
     <mat-spinner diameter="40" />
-    <p>กำลังโหลดงานประจำวัน...</p>
+    <p>{{ 'today.loading' | t }}</p>
   </div>
   } @else if (status() === 'error') {
   <div class="today-page__error" role="alert">
     <mat-icon class="today-page__error-icon" aria-hidden="true">error_outline</mat-icon>
-    <h3>เกิดข้อผิดพลาด</h3>
-    <p>ไม่สามารถโหลดงานประจำวันได้ กรุณาลองใหม่อีกครั้ง</p>
+    <h3>{{ 'common.errorTitle' | t }}</h3>
+    <p>{{ 'today.loadError' | t }}</p>
     <button mat-stroked-button type="button" (click)="reload()">
       <mat-icon aria-hidden="true">refresh</mat-icon>
-      <span>ลองใหม่</span>
+      <span>{{ 'common.retry' | t }}</span>
     </button>
   </div>
   } @else {
   <div class="summary" [class.summary--warning]="summary().overSoftLimit">
     <div class="progress-ring" [class.progress-ring--warning]="summary().overSoftLimit" role="progressbar"
-      aria-label="ความคืบหน้างานประจำวัน" aria-valuemin="0" aria-valuemax="100"
+      [attr.aria-label]="'today.progressAria' | t" aria-valuemin="0" aria-valuemax="100"
       [attr.aria-valuenow]="summary().percent">
       <svg class="progress-ring__svg" viewBox="0 0 120 120" aria-hidden="true">
         <circle class="progress-ring__track" cx="60" cy="60" [attr.r]="ringRadius" />
@@ -53,23 +53,25 @@
 
     <div class="summary__text">
       <p class="summary__tasks">
-        ปิดงานแล้ว {{ summary().completedCount }} จากทั้งหมด {{ summary().totalCount }} รายการ
+        {{ 'today.progressSummary' | t: { completed: summary().completedCount, total: summary().totalCount } }}
       </p>
       <p class="summary__hours" [class.summary__hours--warning]="summary().overSoftLimit">
-        ชั่วโมงรวม {{ summary().totalHours | number: '1.0-2' }} / {{ softLimit }} ชม.
+        {{ 'today.totalHours' | t: { hours: (summary().totalHours | number: '1.0-2') ?? '0', limit: softLimit } }}
       </p>
       @if (summary().overSoftLimit) {
       <p class="summary__warning" role="status">
         <mat-icon aria-hidden="true">warning_amber</mat-icon>
-        <span>ชั่วโมงรวมวันนี้เกิน {{ softLimit }} ชม.</span>
+        <span>
+          {{ (isToday() ? 'today.overSoftToday' : 'today.overSoftSelected') | t: { limit: softLimit } }}
+        </span>
       </p>
       }
     </div>
   </div>
 
   @if (groups().length === 0) {
-  <app-empty-state icon="today" [title]="isToday() ? 'ยังไม่มีงานในวันนี้ กด + เพื่อเพิ่มงาน' : 'ไม่มีงานในวันที่เลือก'"
-    description="เมื่อเพิ่มงาน รายการจะแสดงที่นี่โดยจัดกลุ่มตามโครงการ" actionLabel="เพิ่มงาน" actionIcon="add"
+  <app-empty-state icon="today" [title]="isToday() ? ('today.emptyTodayTitle' | t) : ('today.emptySelectedTitle' | t)"
+    [description]="'today.emptyDesc' | t" [actionLabel]="'today.addTask' | t" actionIcon="add"
     (actionClick)="openCreateDialog()" />
   } @else {
   <div class="project-groups">
@@ -82,7 +84,7 @@
         <span class="project-group__name">{{ group.name }}</span>
         }
         <span class="project-group__meta">
-          {{ group.tasks.length }} รายการ · {{ group.totalHours | number: '1.0-2' }} ชม.
+          {{ 'today.groupMeta' | t: { count: group.tasks.length, hours: (group.totalHours | number: '1.0-2') ?? '0' } }}
         </span>
       </header>
 
@@ -93,8 +95,8 @@
           <div class="task-item__main">
             <span class="task-item__title">{{ task.title }}</span>
             <span class="task-item__sub">
-              @if (task.category.nameTh) {
-              <span class="task-item__category">{{ task.category.nameTh }}</span>
+              @if (task.category.nameTh || task.category.nameEn) {
+              <span class="task-item__category">{{ i18n.categoryName(task.category) }}</span>
               }
               <app-status-badge [status]="task.status" />
             </span>
@@ -102,7 +104,7 @@
 
           <span class="task-item__hours">
             @if (task.duration > 0) {
-            {{ task.duration | number: '1.0-2' }} ชม.
+            {{ task.duration | number: '1.0-2' }} {{ 'common.hoursUnit' | t }}
             } @else {
             -
             }
@@ -112,20 +114,20 @@
             @if (canEdit(task)) {
             <button mat-flat-button type="button" class="task-item__complete-btn"
               [disabled]="isCompleting(task.id)"
-              [matTooltip]="task.duration > 0 ? 'ปิดงานทันที (' + task.duration + ' ชม.)' : 'กรอกชั่วโมงเพื่อปิดงาน'"
-              [attr.aria-label]="'ปิดงาน ' + task.title" (click)="onCompleteTask(task)">
+              [matTooltip]="task.duration > 0 ? ('today.completeTooltipNow' | t: { hours: task.duration }) : ('today.completeTooltipHours' | t)"
+              [attr.aria-label]="'today.completeAria' | t: { title: task.title }" (click)="onCompleteTask(task)">
               @if (isCompleting(task.id)) {
               <mat-spinner diameter="16" class="task-item__btn-spinner" />
               } @else {
               <mat-icon aria-hidden="true">check_circle</mat-icon>
               }
-              <span>ปิดงาน</span>
+              <span>{{ 'today.completeBtn' | t }}</span>
             </button>
             }
 
             <!-- ปุ่ม 3 จุดแนวตั้ง (⋮) กดแล้วเปิดเมนู #taskMenu -->
             <button mat-icon-button type="button" class="task-item__menu-btn" [matMenuTriggerFor]="taskMenu"
-              [attr.aria-label]="'เมนูจัดการงาน ' + task.title" matTooltip="เมนูเพิ่มเติม">
+              [attr.aria-label]="'today.menuAria' | t: { title: task.title }" [matTooltip]="'today.menuTooltip' | t">
               <mat-icon>more_vert</mat-icon>
             </button>
 
@@ -134,13 +136,13 @@
               @if (canEdit(task)) {
               <button mat-menu-item type="button" class="task-item__edit" (click)="onEditTask(task)">
                 <mat-icon>edit</mat-icon>
-                <span>แก้ไข</span>
+                <span>{{ 'common.edit' | t }}</span>
               </button>
               }
 
               <button mat-menu-item type="button" class="task-item__delete" (click)="onDeleteTask(task)">
                 <mat-icon>delete_outline</mat-icon>
-                <span>ลบ</span>
+                <span>{{ 'common.delete' | t }}</span>
               </button>
             </mat-menu>
           </div>
@@ -153,8 +155,8 @@
   }
   }
 
-  <button mat-fab type="button" class="today-page__fab" aria-label="เพิ่มงานใหม่" matTooltip="เพิ่มงานใหม่"
-    (click)="openCreateDialog()">
+  <button mat-fab type="button" class="today-page__fab" [attr.aria-label]="'today.addNewTaskAria' | t"
+    [matTooltip]="'today.addNewTaskAria' | t" (click)="openCreateDialog()">
     <mat-icon>add</mat-icon>
   </button>
 </section>

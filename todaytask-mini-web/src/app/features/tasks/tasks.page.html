@@ -1,10 +1,10 @@
 <section class="tasks-page">
   <header class="tasks-page__header">
-    <h1 class="tasks-page__title">งานทั้งหมด</h1>
-    <p class="tasks-page__subtitle">ค้นหา กรอง และติดตามงานทั้งหมดในระบบ</p>
+    <h1 class="tasks-page__title">{{ 'tasks.title' | t }}</h1>
+    <p class="tasks-page__subtitle">{{ 'tasks.subtitle' | t }}</p>
   </header>
 
-  <div class="summary-grid" role="group" aria-label="สรุปจำนวนงานตามสถานะ">
+  <div class="summary-grid" role="group" [attr.aria-label]="'tasks.summaryAria' | t">
     @for (card of summaryCards(); track card.status) {
       <button
         type="button"
@@ -24,11 +24,11 @@
   <div class="filter-bar">
     <mat-form-field appearance="outline" class="filter-bar__search" subscriptSizing="dynamic">
       <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-      <mat-label>ค้นหาชื่องาน</mat-label>
+      <mat-label>{{ 'tasks.searchLabel' | t }}</mat-label>
       <input
         matInput
         [formControl]="searchControl"
-        placeholder="พิมพ์คำค้นหา..."
+        [placeholder]="'tasks.searchPlaceholder' | t"
         autocomplete="off"
       />
       @if (searchControl.value) {
@@ -36,7 +36,7 @@
           mat-icon-button
           matSuffix
           type="button"
-          aria-label="ล้างคำค้นหา"
+          [attr.aria-label]="'tasks.clearSearchAria' | t"
           (click)="clearSearch()"
         >
           <mat-icon>close</mat-icon>
@@ -45,9 +45,9 @@
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="filter-bar__select" subscriptSizing="dynamic">
-      <mat-label>เดือน</mat-label>
+      <mat-label>{{ 'tasks.monthLabel' | t }}</mat-label>
       <mat-select [value]="filters().month" (selectionChange)="onMonthChange($event.value)">
-        <mat-option value="">ทุกเดือน</mat-option>
+        <mat-option value="">{{ 'tasks.allMonths' | t }}</mat-option>
         @for (option of monthOptions(); track option.value) {
           <mat-option [value]="option.value">{{ option.label }}</mat-option>
         }
@@ -55,19 +55,19 @@
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="filter-bar__select" subscriptSizing="dynamic">
-      <mat-label>สถานะ</mat-label>
+      <mat-label>{{ 'tasks.statusLabel' | t }}</mat-label>
       <mat-select [value]="filters().status" (selectionChange)="onStatusChange($event.value)">
-        <mat-option value="">ทุกสถานะ</mat-option>
-        @for (option of statusOptions; track option.status) {
+        <mat-option value="">{{ 'tasks.allStatuses' | t }}</mat-option>
+        @for (option of statusOptions(); track option.status) {
           <mat-option [value]="option.status">{{ option.label }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="filter-bar__select" subscriptSizing="dynamic">
-      <mat-label>โครงการ</mat-label>
+      <mat-label>{{ 'tasks.projectLabel' | t }}</mat-label>
       <mat-select [value]="filters().projectId" (selectionChange)="onProjectChange($event.value)">
-        <mat-option value="">ทุกโครงการ</mat-option>
+        <mat-option value="">{{ 'tasks.allProjects' | t }}</mat-option>
         @for (project of projects(); track project.id) {
           <mat-option [value]="project.id">{{ project.code }}</mat-option>
         }
@@ -77,7 +77,7 @@
     @if (hasFilters()) {
       <button mat-stroked-button type="button" class="filter-bar__clear" (click)="clearFilters()">
         <mat-icon aria-hidden="true">clear_all</mat-icon>
-        <span>ล้างตัวกรอง</span>
+        <span>{{ 'tasks.clearFilters' | t }}</span>
       </button>
     }
   </div>
@@ -85,33 +85,33 @@
   @if (viewStatus() === 'loading') {
     <div class="tasks-page__state" role="status" aria-live="polite">
       <mat-spinner diameter="40" />
-      <p>กำลังโหลดรายการงาน...</p>
+      <p>{{ 'tasks.loading' | t }}</p>
     </div>
   } @else if (viewStatus() === 'error') {
     <div class="tasks-page__error" role="alert">
       <mat-icon class="tasks-page__error-icon" aria-hidden="true">error_outline</mat-icon>
-      <h3>เกิดข้อผิดพลาด</h3>
-      <p>ไม่สามารถโหลดรายการงานได้ กรุณาลองใหม่อีกครั้ง</p>
+      <h3>{{ 'common.errorTitle' | t }}</h3>
+      <p>{{ 'tasks.loadError' | t }}</p>
       <button mat-stroked-button type="button" (click)="reload()">
         <mat-icon aria-hidden="true">refresh</mat-icon>
-        <span>ลองใหม่</span>
+        <span>{{ 'common.retry' | t }}</span>
       </button>
     </div>
   } @else if (items().length === 0) {
     @if (hasFilters()) {
       <app-empty-state
         icon="filter_list_off"
-        title="ไม่พบงานที่ตรงกับตัวกรอง"
-        description="ลองปรับคำค้นหาหรือล้างตัวกรองเพื่อดูรายการทั้งหมด"
-        actionLabel="ล้างตัวกรอง"
+        [title]="'tasks.emptyFilteredTitle' | t"
+        [description]="'tasks.emptyFilteredDesc' | t"
+        [actionLabel]="'tasks.clearFilters' | t"
         actionIcon="clear_all"
         (actionClick)="clearFilters()"
       />
     } @else {
       <app-empty-state
         icon="checklist"
-        title="ยังไม่มีรายการงานในระบบ"
-        description="เมื่อมีการเพิ่มงาน รายการทั้งหมดจะแสดงในหน้านี้"
+        [title]="'tasks.emptyAllTitle' | t"
+        [description]="'tasks.emptyAllDesc' | t"
       />
     }
   } @else {
@@ -128,21 +128,21 @@
           class="tasks-page__table"
         >
           <ng-container matColumnDef="taskDate">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header="taskDate">วันที่</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header="taskDate">{{ 'tasks.colDate' | t }}</th>
             <td mat-cell *matCellDef="let task" class="tasks-page__date-cell">
               {{ formatDate(task.taskDate) }}
             </td>
           </ng-container>
 
           <ng-container matColumnDef="title">
-            <th mat-header-cell *matHeaderCellDef>ชื่องาน</th>
+            <th mat-header-cell *matHeaderCellDef>{{ 'tasks.colTitle' | t }}</th>
             <td mat-cell *matCellDef="let task" class="tasks-page__title-cell">
               {{ task.title }}
             </td>
           </ng-container>
 
           <ng-container matColumnDef="project">
-            <th mat-header-cell *matHeaderCellDef>โครงการ</th>
+            <th mat-header-cell *matHeaderCellDef>{{ 'tasks.colProject' | t }}</th>
             <td mat-cell *matCellDef="let task">
               <span class="tasks-page__project">
                 @if (task.project.color) {
@@ -158,8 +158,8 @@
           </ng-container>
 
           <ng-container matColumnDef="category">
-            <th mat-header-cell *matHeaderCellDef>หมวดหมู่</th>
-            <td mat-cell *matCellDef="let task">{{ task.category.nameTh || '-' }}</td>
+            <th mat-header-cell *matHeaderCellDef>{{ 'tasks.colCategory' | t }}</th>
+            <td mat-cell *matCellDef="let task">{{ i18n.categoryName(task.category) }}</td>
           </ng-container>
 
           <ng-container matColumnDef="duration">
@@ -170,11 +170,11 @@
               arrowPosition="before"
               class="tasks-page__num-col"
             >
-              ชั่วโมง
+              {{ 'tasks.colDuration' | t }}
             </th>
             <td mat-cell *matCellDef="let task" class="tasks-page__num-col">
               @if (task.duration > 0) {
-                {{ task.duration | number: '1.0-2' }} ชม.
+                {{ task.duration | number: '1.0-2' }} {{ 'common.hoursUnit' | t }}
               } @else {
                 -
               }
@@ -182,14 +182,14 @@
           </ng-container>
 
           <ng-container matColumnDef="status">
-            <th mat-header-cell *matHeaderCellDef>สถานะ</th>
+            <th mat-header-cell *matHeaderCellDef>{{ 'tasks.colStatus' | t }}</th>
             <td mat-cell *matCellDef="let task">
               <app-status-badge [status]="task.status" />
             </td>
           </ng-container>
 
           <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef class="tasks-page__actions-col">จัดการ</th>
+            <th mat-header-cell *matHeaderCellDef class="tasks-page__actions-col">{{ 'common.actions' | t }}</th>
             <td mat-cell *matCellDef="let task" class="tasks-page__actions-col">
               @if (canComplete(task)) {
                 <button
@@ -197,8 +197,8 @@
                   type="button"
                   class="tasks-page__complete-btn"
                   [disabled]="isCompleting(task.id)"
-                  [matTooltip]="task.duration > 0 ? 'ปิดงานทันที (' + task.duration + ' ชม.)' : 'กรอกชั่วโมงเพื่อปิดงาน'"
-                  [attr.aria-label]="'ปิดงาน ' + task.title"
+                  [matTooltip]="task.duration > 0 ? ('today.completeTooltipNow' | t: { hours: task.duration }) : ('today.completeTooltipHours' | t)"
+                  [attr.aria-label]="'today.completeAria' | t: { title: task.title }"
                   (click)="onCompleteTask(task)"
                 >
                   @if (isCompleting(task.id)) {
@@ -206,10 +206,10 @@
                   } @else {
                     <mat-icon aria-hidden="true">check_circle</mat-icon>
                   }
-                  <span>ปิดงาน</span>
+                  <span>{{ 'today.completeBtn' | t }}</span>
                 </button>
               } @else {
-                <span class="tasks-page__closed-dash" aria-label="ปิดงานแล้ว">-</span>
+                <span class="tasks-page__closed-dash" [attr.aria-label]="'tasks.closedAria' | t">-</span>
               }
             </td>
           </ng-container>
@@ -221,7 +221,7 @@
 
       <footer class="tasks-page__footer">
         <div class="tasks-page__total-hours">
-          ชั่วโมงรวม <strong>{{ totalHours() | number: '1.0-2' }} ชม.</strong>
+          {{ 'tasks.totalHoursFooter' | t }} <strong>{{ totalHours() | number: '1.0-2' }} {{ 'common.hoursUnit' | t }}</strong>
         </div>
 
         <mat-paginator

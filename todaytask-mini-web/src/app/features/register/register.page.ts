@@ -23,7 +23,9 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { TranslatePipe } from '../../core/i18n';
 import { applyProblemErrors, clearServerErrors } from '../../shared/forms/form-utils';
+import { LanguageSwitcherComponent } from '../../shared/language-switcher/language-switcher.component';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9._-]{3,50}$/;
 
@@ -50,6 +52,8 @@ function matchPasswordValidator(passwordControl: AbstractControl<string>): Valid
     MatInputModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
+    LanguageSwitcherComponent,
+    TranslatePipe,
   ],
   templateUrl: './register.page.html',
   styleUrl: './register.page.scss',

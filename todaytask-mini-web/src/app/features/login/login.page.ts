@@ -9,14 +9,21 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { TranslatePipe } from '../../core/i18n';
 import { extractProblemMessage } from '../../core/interceptors/problem-details.interceptor';
 import { applyProblemErrors, clearServerErrors } from '../../shared/forms/form-utils';
+import { LanguageSwitcherComponent } from '../../shared/language-switcher/language-switcher.component';
+import {
+  SupportRequestDialogComponent,
+  SupportRequestDialogData,
+} from './support-request-dialog/support-request-dialog.component';
 
 @Component({
   selector: 'app-login-page',
@@ -26,10 +33,13 @@ import { applyProblemErrors, clearServerErrors } from '../../shared/forms/form-u
     RouterLink,
     MatButtonModule,
     MatCardModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    LanguageSwitcherComponent,
+    TranslatePipe,
   ],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
@@ -38,6 +48,7 @@ import { applyProblemErrors, clearServerErrors } from '../../shared/forms/form-u
 export class LoginPage {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly auth = inject(AuthService);
+  private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -45,7 +56,6 @@ export class LoginPage {
   protected readonly hidePassword = signal(true);
   protected readonly loading = signal(false);
   protected readonly submitError = signal<string | null>(null);
-  protected readonly showForgotHint = signal(false);
 
   readonly form = this.fb.group({
     username: this.fb.control('', { validators: [Validators.required] }),
@@ -56,8 +66,16 @@ export class LoginPage {
     this.hidePassword.update((v) => !v);
   }
 
-  protected toggleForgotHint(): void {
-    this.showForgotHint.update((v) => !v);
+  protected openSupportDialog(): void {
+    this.dialog.open<SupportRequestDialogComponent, SupportRequestDialogData, boolean>(
+      SupportRequestDialogComponent,
+      {
+        width: '480px',
+        maxWidth: '95vw',
+        autoFocus: 'first-tabbable',
+        data: { initialUsername: this.form.controls.username.value.trim() },
+      },
+    );
   }
 
   protected onSubmit(): void {

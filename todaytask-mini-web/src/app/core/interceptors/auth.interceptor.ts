@@ -10,7 +10,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     req.url.endsWith('/auth/register') ||
     req.url.endsWith('/auth/public-key') ||
     req.url.endsWith('/auth/logout') ||
-    req.url.endsWith('/auth/me');
+    req.url.endsWith('/auth/me') ||
+    (req.url.endsWith('/support-requests') && req.method === 'POST');
 
   const authReq = req.clone({ withCredentials: true });
 

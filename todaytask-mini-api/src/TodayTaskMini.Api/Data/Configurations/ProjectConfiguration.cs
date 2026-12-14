@@ -66,17 +66,20 @@ public sealed class ProjectConfiguration(bool isSqlServer) : IEntityTypeConfigur
         builder.Property(p => p.CreatedBy)
             .HasColumnName("created_by")
             .HasMaxLength(50)
-            .HasDefaultValue("u-001")
+            .HasDefaultValue("system")
             .IsRequired();
 
         builder.Property(p => p.UpdatedBy)
             .HasColumnName("updated_by")
             .HasMaxLength(50)
-            .HasDefaultValue("u-001")
+            .HasDefaultValue("system")
             .IsRequired();
 
         builder.HasIndex(p => p.Code)
             .HasDatabaseName("UX_projects_code")
             .IsUnique();
+
+        builder.HasIndex(p => p.Status)
+            .HasDatabaseName("IX_projects_status");
     }
 }

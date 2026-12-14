@@ -13,6 +13,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
+    public DbSet<SupportRequest> SupportRequests => Set<SupportRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,6 +25,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.ApplyConfiguration(new ProjectConfiguration(isSqlServer));
         modelBuilder.ApplyConfiguration(new CategoryConfiguration(isSqlServer));
         modelBuilder.ApplyConfiguration(new TaskItemConfiguration(isSqlServer));
+        modelBuilder.ApplyConfiguration(new SupportRequestConfiguration(isSqlServer));
 
         // Rule R11: Soft-deleted tasks are excluded from every normal query and hour summation.
         modelBuilder.Entity<TaskItem>().HasQueryFilter(t => t.DeletedAt == null);

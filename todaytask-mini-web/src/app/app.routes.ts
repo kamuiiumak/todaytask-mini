@@ -56,6 +56,15 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/users/users.page').then((m) => m.UsersPage),
       },
+      {
+        path: 'support-requests',
+        title: 'คำขอช่วยเหลือ | TodayTask Mini',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/support-requests/support-requests.page').then(
+            (m) => m.SupportRequestsPage,
+          ),
+      },
     ],
   },
   {

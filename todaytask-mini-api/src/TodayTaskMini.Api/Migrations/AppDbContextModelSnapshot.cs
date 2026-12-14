@@ -39,7 +39,7 @@ namespace TodayTaskMini.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
-                        .HasDefaultValue("u-001")
+                        .HasDefaultValue("system")
                         .HasColumnName("created_by");
 
                     b.Property<bool>("IsActive")
@@ -71,10 +71,13 @@ namespace TodayTaskMini.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
-                        .HasDefaultValue("u-001")
+                        .HasDefaultValue("system")
                         .HasColumnName("updated_by");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("IsActive")
+                        .HasDatabaseName("IX_categories_is_active");
 
                     b.HasIndex("NameEn")
                         .IsUnique()
@@ -120,7 +123,7 @@ namespace TodayTaskMini.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
-                        .HasDefaultValue("u-001")
+                        .HasDefaultValue("system")
                         .HasColumnName("created_by");
 
                     b.Property<string>("Name")
@@ -149,7 +152,7 @@ namespace TodayTaskMini.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
-                        .HasDefaultValue("u-001")
+                        .HasDefaultValue("system")
                         .HasColumnName("updated_by");
 
                     b.HasKey("Id");
@@ -158,9 +161,103 @@ namespace TodayTaskMini.Api.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_projects_code");
 
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_projects_status");
+
                     b.ToTable("projects", null, t =>
                         {
                             t.HasCheckConstraint("CK_projects_status", "[status] IN ('active', 'on_hold', 'completed')");
+                        });
+                });
+
+            modelBuilder.Entity("TodayTaskMini.Api.Entities.SupportRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContactInfo")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("contact_info");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset(7)")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("message");
+
+                    b.Property<string>("RequestType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)")
+                        .HasDefaultValue("forgot_password")
+                        .HasColumnName("request_type");
+
+                    b.Property<string>("RequestedPasswordHash")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("requested_password_hash");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("resolution_note");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("datetimeoffset(7)")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<string>("ResolvedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("resolved_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("pending")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset(7)")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("username");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_support_requests_user_id");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("IX_support_requests_status_created_at");
+
+                    b.ToTable("support_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_support_requests_status", "[status] IN ('pending', 'resolved')");
+
+                            t.HasCheckConstraint("CK_support_requests_type", "[request_type] IN ('forgot_password', 'account_issue', 'other')");
                         });
                 });
 
@@ -200,7 +297,7 @@ namespace TodayTaskMini.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
-                        .HasDefaultValue("u-001")
+                        .HasDefaultValue("system")
                         .HasColumnName("created_by");
 
                     b.Property<string>("DeleteReason")
@@ -249,7 +346,7 @@ namespace TodayTaskMini.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
-                        .HasDefaultValue("u-001")
+                        .HasDefaultValue("system")
                         .HasColumnName("updated_by");
 
                     b.Property<Guid>("UserId")
@@ -368,6 +465,17 @@ namespace TodayTaskMini.Api.Migrations
                         {
                             t.HasCheckConstraint("CK_users_role", "[role] IN ('user', 'admin')");
                         });
+                });
+
+            modelBuilder.Entity("TodayTaskMini.Api.Entities.SupportRequest", b =>
+                {
+                    b.HasOne("TodayTaskMini.Api.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_support_requests_users_user_id");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("TodayTaskMini.Api.Entities.TaskItem", b =>

@@ -19,6 +19,12 @@
   flex-direction: column;
   gap: 1.25rem;
 
+  &__topbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: -0.65rem;
+  }
+
   &__header {
     display: flex;
     flex-direction: column;
@@ -90,26 +96,12 @@
     min-height: 30px;
     padding: 0 0.5rem;
     color: var(--mat-sys-primary, #005cbb);
-  }
-
-  &__hint {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-    padding: 0.7rem 0.9rem;
-    border-radius: 12px;
-    background-color: #eff6ff;
-    border: 1px solid #bfdbfe;
-    color: #1e3a8a;
-    font-size: 0.8125rem;
-    line-height: 1.45;
 
     mat-icon {
-      flex-shrink: 0;
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-      margin-top: 2px;
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+      margin-right: 0.25rem;
     }
   }
 

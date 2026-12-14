@@ -1,0 +1,183 @@
+<section class="support-page">
+  <header class="support-page__header">
+    <div>
+      <h1 class="support-page__title">{{ 'support.title' | t }}</h1>
+      <p class="support-page__subtitle">
+        {{ 'support.subtitle' | t }}
+      </p>
+    </div>
+
+    <div class="support-page__controls">
+      <mat-button-toggle-group
+        [value]="filterStatus()"
+        [attr.aria-label]="'support.filterAria' | t"
+        (change)="onFilterChange($event.value)"
+      >
+        <mat-button-toggle value="all">{{ 'support.filterAll' | t: { count: requests().length } }}</mat-button-toggle>
+        <mat-button-toggle value="pending">{{ 'support.filterPending' | t: { count: pendingCount() } }}</mat-button-toggle>
+        <mat-button-toggle value="resolved">{{ 'support.filterResolved' | t: { count: resolvedCount() } }}</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <button
+        mat-icon-button
+        type="button"
+        [attr.aria-label]="'support.refreshAria' | t"
+        [matTooltip]="'common.refresh' | t"
+        (click)="loadRequests()"
+      >
+        <mat-icon>refresh</mat-icon>
+      </button>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="support-page__state" role="status" aria-live="polite">
+      <mat-spinner diameter="40" />
+      <p>{{ 'support.loading' | t }}</p>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="support-page__error" role="alert">
+      <mat-icon class="support-page__error-icon" aria-hidden="true">error_outline</mat-icon>
+      <h3>{{ 'common.errorTitle' | t }}</h3>
+      <p>{{ errorMessage() }}</p>
+      <button mat-stroked-button type="button" (click)="loadRequests()">
+        <mat-icon aria-hidden="true">refresh</mat-icon>
+        <span>{{ 'common.retry' | t }}</span>
+      </button>
+    </div>
+  } @else if (filteredRequests().length === 0) {
+    <app-empty-state
+      icon="support_agent"
+      [title]="'support.emptyTitle' | t"
+      [description]="'support.emptyDesc' | t"
+    />
+  } @else {
+    <div class="support-page__table-wrapper">
+      <table mat-table [dataSource]="filteredRequests()" class="support-page__table">
+        <ng-container matColumnDef="user">
+          <th mat-header-cell *matHeaderCellDef>{{ 'support.colUser' | t }}</th>
+          <td mat-cell *matCellDef="let req">
+            <div class="support-page__user-cell">
+              <span class="support-page__username">&#64;{{ req.username }}</span>
+              @if (req.displayName) {
+                <span class="support-page__display-name">{{ req.displayName }}</span>
+              } @else {
+                <span class="support-page__unmatched">{{ 'support.unmatchedUser' | t }}</span>
+              }
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="requestType">
+          <th mat-header-cell *matHeaderCellDef>{{ 'support.colType' | t }}</th>
+          <td mat-cell *matCellDef="let req">
+            <div class="support-page__type-cell">
+              <span class="support-page__type-badge">
+                {{ getTypeLabel(req.requestType) }}
+              </span>
+              @if (req.hasRequestedPassword && req.status === 'pending') {
+                <span class="support-page__has-pw">{{ 'support.hasRequestedPw' | t }}</span>
+              }
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="details">
+          <th mat-header-cell *matHeaderCellDef>{{ 'support.colDetails' | t }}</th>
+          <td mat-cell *matCellDef="let req" class="support-page__details-col">
+            <span class="support-page__message">{{ req.message || '-' }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="contactInfo">
+          <th mat-header-cell *matHeaderCellDef>{{ 'support.colContact' | t }}</th>
+          <td mat-cell *matCellDef="let req" class="support-page__contact-col">
+            @if (req.contactInfo) {
+              <span class="support-page__contact-chip">
+                <mat-icon aria-hidden="true">contact_phone</mat-icon>
+                <span>{{ req.contactInfo }}</span>
+              </span>
+            } @else {
+              <span class="support-page__empty-contact">{{ 'common.notSpecified' | t }}</span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="createdAt">
+          <th mat-header-cell *matHeaderCellDef class="support-page__date-col">{{ 'support.colCreatedAt' | t }}</th>
+          <td mat-cell *matCellDef="let req" class="support-page__date-col">
+            {{ formatDateTime(req.createdAt) }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef class="support-page__center-col">{{ 'support.colStatus' | t }}</th>
+          <td mat-cell *matCellDef="let req" class="support-page__center-col">
+            <div class="support-page__status-cell">
+              <span
+                class="support-page__status-badge"
+                [class.support-page__status-badge--pending]="req.status === 'pending'"
+                [class.support-page__status-badge--resolved]="req.status === 'resolved'"
+              >
+                {{ (req.status === 'pending' ? 'support.statusPending' : 'support.statusResolved') | t }}
+              </span>
+              @if (req.status === 'resolved' && req.resolvedBy) {
+                <span class="support-page__resolved-by">{{ 'support.resolvedByPrefix' | t }} &#64;{{ req.resolvedBy }}</span>
+              }
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="support-page__actions-col">{{ 'common.actions' | t }}</th>
+          <td mat-cell *matCellDef="let req" class="support-page__actions-col">
+            @if (req.status === 'pending') {
+              @if (req.userId && req.hasRequestedPassword) {
+                <button
+                  mat-flat-button
+                  type="button"
+                  class="support-page__reset-btn"
+                  [disabled]="isResolving(req.id)"
+                  (click)="approvePasswordReset(req)"
+                >
+                  <mat-icon aria-hidden="true">verified_user</mat-icon>
+                  <span>{{ 'support.approveReset' | t }}</span>
+                </button>
+              } @else if (req.userId && req.requestType === 'forgot_password') {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="support-page__reset-btn"
+                  [disabled]="isResolving(req.id)"
+                  (click)="openResetPassword(req)"
+                >
+                  <mat-icon aria-hidden="true">lock_reset</mat-icon>
+                  <span>{{ 'support.resetPassword' | t }}</span>
+                </button>
+              } @else {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="support-page__reset-btn"
+                  [disabled]="isResolving(req.id)"
+                  (click)="confirmResolveRequest(req)"
+                >
+                  <mat-icon aria-hidden="true">done</mat-icon>
+                  <span>{{ 'support.markResolved' | t }}</span>
+                </button>
+              }
+            } @else {
+              <span class="support-page__done-label">
+                <mat-icon aria-hidden="true">check_circle</mat-icon>
+                <span>{{ 'support.done' | t }}</span>
+              </span>
+            }
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+      </table>
+    </div>
+  }
+</section>

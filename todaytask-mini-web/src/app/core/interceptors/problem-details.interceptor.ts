@@ -69,11 +69,54 @@ export function extractProblemMessage(error: HttpErrorResponse): string {
       return 'ไม่พบข้อมูลที่ต้องการ';
     case 409:
       return 'ไม่สามารถดำเนินการได้เนื่องจากขัดกับกฎของระบบ';
+    case 429:
+      return 'ส่งคำขอถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง';
     default:
       return error.status >= 500
         ? 'เกิดข้อผิดพลาดจากระบบ กรุณาลองใหม่อีกครั้ง'
         : 'เกิดข้อผิดพลาดในการเชื่อมต่อระบบ';
   }
+}
+
+/**
+ * อ่าน HTTP status code จาก error (รองรับทั้ง HttpErrorResponse และออบเจ็กต์ที่มี status)
+ */
+export function getHttpErrorStatus(err: unknown): number | null {
+  if (err instanceof HttpErrorResponse) {
+    return err.status;
+  }
+  if (typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number') {
+    return err.status;
+  }
+  return null;
+}
+
+/**
+ * แปลง error จาก HttpClient หรือ ProblemDetails เป็นข้อความภาษาไทยโดยไม่อ่าน .message ของ HttpErrorResponse
+ */
+export function resolveProblemMessage(
+  err: unknown,
+  fallback = 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง',
+): string {
+  if (err instanceof HttpErrorResponse) {
+    return extractProblemMessage(err);
+  }
+
+  if (typeof err === 'object' && err !== null) {
+    if (
+      'error' in err &&
+      isProblemDetails(err.error) &&
+      typeof err.error.detail === 'string' &&
+      err.error.detail.trim()
+    ) {
+      return err.error.detail.trim();
+    }
+    if ('detail' in err && typeof err.detail === 'string' && err.detail.trim()) {
+      return err.detail.trim();
+    }
+  }
+
+  return fallback;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import {
@@ -7,6 +7,7 @@ import {
   TASK_RULES,
   TaskStatusInput,
 } from '../config/task-rules';
+import { SKIP_ERROR_SNACKBAR } from '../interceptors/problem-details.interceptor';
 import { PagedResult } from '../models/common.model';
 import {
   CompleteTaskRequest,
@@ -213,9 +214,16 @@ export class TaskService {
     return of(this.store.enrichTask(updated));
   }
 
-  completeTask(id: string, request: CompleteTaskRequest): Observable<TaskDto> {
+  completeTask(
+    id: string,
+    request: CompleteTaskRequest,
+    options?: { skipErrorSnackbar?: boolean },
+  ): Observable<TaskDto> {
     if (!this.useMockData) {
-      return this.http.patch<TaskDto>(`${this.baseUrl}/tasks/${id}/complete`, request);
+      const context = options?.skipErrorSnackbar
+        ? new HttpContext().set(SKIP_ERROR_SNACKBAR, true)
+        : undefined;
+      return this.http.patch<TaskDto>(`${this.baseUrl}/tasks/${id}/complete`, request, { context });
     }
 
     const existing = this.store.activeTaskRecords.find((t) => t.id === id);

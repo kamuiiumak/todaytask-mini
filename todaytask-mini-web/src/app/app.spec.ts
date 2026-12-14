@@ -65,6 +65,7 @@ describe('App', () => {
     expect(text).not.toContain('จัดการโครงการ');
     expect(text).not.toContain('หมวดหมู่งาน');
     expect(text).not.toContain('จัดการผู้ใช้งาน');
+    expect(text).not.toContain('คำขอช่วยเหลือ');
     expect(text).toContain('ธนกร ส.');
 
     // Direct navigation to admin-only routes redirects back to /today
@@ -82,9 +83,14 @@ describe('App', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(router.url).toMatch(/^\/today(\?|$)/);
+
+    await router.navigateByUrl('/support-requests');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(router.url).toMatch(/^\/today(\?|$)/);
   });
 
-  it('should render all 5 navigation menu items across 2 sections for role "admin" and allow all routes', async () => {
+  it('should render all 6 navigation menu items across 2 sections for role "admin" and allow all routes', async () => {
     signInAs('admin');
     const router = TestBed.inject(Router);
     const fixture = TestBed.createComponent(App);
@@ -101,6 +107,7 @@ describe('App', () => {
     expect(text).toContain('จัดการโครงการ');
     expect(text).toContain('หมวดหมู่งาน');
     expect(text).toContain('จัดการผู้ใช้งาน');
+    expect(text).toContain('คำขอช่วยเหลือ');
 
     await router.navigateByUrl('/tasks');
     expect(router.url).toBe('/tasks');
@@ -113,5 +120,8 @@ describe('App', () => {
 
     await router.navigateByUrl('/users');
     expect(router.url).toBe('/users');
+
+    await router.navigateByUrl('/support-requests');
+    expect(router.url).toBe('/support-requests');
   });
 });

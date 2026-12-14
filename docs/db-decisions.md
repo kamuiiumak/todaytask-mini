@@ -17,7 +17,7 @@
 
 - **ตรงตาม API Contract (A5) และ Frontend:** ในโจทย์หน้า 4 ตัวอย่าง `TaskDto` แสดง `"id": "3f2c..."` และฝั่ง Angular (`todaytask-mini-web`) ออกแบบ DTO เป็น `string` ไว้แล้ว จึงใช้ร่วมกันได้ทันทีโดยไม่ต้องเปลี่ยนสัญญา
 - **ใช้ `Guid.CreateVersion7()` (UUIDv7) ใน .NET 10:** แก้ปัญหาจุดอ่อนของ `Guid` แบบสุ่ม (`UUIDv4`) ที่มักทำให้ B-Tree Clustered Index เกิด Fragmentation/Page Split — เพราะ **UUIDv7 เรียงลำดับตามเวลา (Time-ordered)** จึง insert ต่อท้าย B-Tree ได้ใกล้เคียง `int` แต่ยังได้ข้อดีด้านความไม่ซ้ำระดับระบบกระจายและไม่เปิดเผยจำนวนรายการ (ID Enumeration)
-- **เป็นชนิดเดียวกันทุกตาราง (B2.1):** ทั้ง `users`, `projects`, `categories`, `tasks` ใช้ `UNIQUEIDENTIFIER` เหมือนกันทั้งหมด (รวมถึง Foreign Key `tasks.user_id` ที่เชื่อมกับ `users.id` ก็ใช้ `UNIQUEIDENTIFIER` ด้วย)
+- **เป็นชนิดเดียวกันทุกตาราง (B2.1):** ทั้ง `users`, `projects`, `categories`, `tasks`, `support_requests` ใช้ `UNIQUEIDENTIFIER` เหมือนกันทั้งหมด (รวมถึง Foreign Key `tasks.user_id` และ `support_requests.user_id` ที่เชื่อมกับ `users.id`)
 
 ---
 
@@ -40,10 +40,11 @@
 | **`tasks`** | **Soft Delete (`R10`/`R11`)** | เก็บ `deleted_at` (`DATETIMEOFFSET(7)` NULL) และ `delete_reason` (`NVARCHAR(500)` NULL, บังคับ ≥ 10 ตัวอักษรใน Service) พร้อมตั้ง **EF Core Global Query Filter** `.HasQueryFilter(t => t.DeletedAt == null)` เพื่อให้งานที่ถูกลบหายไปจากทุกหน้าจอ ทุก Summary และไม่ถูกนับในชั่วโมงรวม `R8` |
 | **`projects`** | **ห้ามลบ (`P3`)** | ไม่มีคอลัมน์ `deleted_at` และไม่มี endpoint `DELETE` ให้เปลี่ยน `status` เป็น `on_hold` หรือ `completed` แทน และใช้ FK `ON DELETE NO ACTION` กันลบในระดับ DB |
 | **`categories`** | **Hard Delete ได้เมื่อไร้การใช้งาน (`C2`)** | ถ้า `taskCount === 0` ลบแถวออกจาก DB ได้จริง; ถ้ายังมีงานใช้อยู่ Service คืน `409 Conflict` และ DB มี FK `ON DELETE NO ACTION` กันอีกชั้น (แนะนำให้ผู้ใช้กดปิด `is_active = 0` แทน) |
+| **`support_requests`** | **เก็บประวัติคำขอ (`resolved`)** | เปลี่ยน `status` จาก `pending` เป็น `resolved` พร้อมบันทึก `resolved_by` และ `resolved_at` เพื่อให้ Admin ตรวจสอบย้อนหลังได้ |
 
 **แยกชัดจาก Bonus ข้อ 46 (`closed_without_work`):**  
 - **ลบงาน (`DELETE /api/tasks/{id}`):** อัปเดต `deleted_at` + `delete_reason` → งาน **หายไปจากทุกหน้า** และ **ไม่นับชั่วโมงรวม** (`R11`)
-- **ปิดงาน 0 ชม. (`closed_without_work`):** `deleted_at` ยังเป็น `NULL` แต่เก็บ `closed_without_work_reason_code` (+ `closed_without_work_reason_note`) → งาน **ยังแสดงในหน้า `/today` และ `/tasks`** ในสถานะ `"ปิดโดยไม่ได้ทำ"` (`A4` ลำดับที่ 1)
+- **ปิดงาน 0 ชม. (`closed_without_work`):** `deleted_at` ยังเป็น `NULL` แต่เก็บ `closed_without_work_reason_code` (+ `closed_without_work_note`) → งาน **ยังแสดงในหน้า `/today` และ `/tasks`** ในสถานะ `"ปิดโดยไม่ได้ทำ"` (`A4` ลำดับที่ 1)
 
 ---
 
@@ -73,15 +74,24 @@ CREATE INDEX IX_tasks_user_id_task_date_active
     INCLUDE (duration, completed_at, closed_without_work_reason_code, project_id, category_id)
     WHERE deleted_at IS NULL;
 
--- 7. หน้า /tasks เมื่อกรองตามโครงการ + เดือน และเรียงวันที่ (ใช้ project_id นำหน้า task_date DESC)
-CREATE INDEX IX_tasks_project_id_task_date_active
-    ON tasks (project_id, task_date DESC)
+-- 7. หน้า /tasks เมื่อกรองตามโครงการ และนับ taskCount/totalHours ของโครงการ
+CREATE INDEX IX_tasks_project_id
+    ON tasks (project_id)
     WHERE deleted_at IS NULL;
 
 -- 8. หน้า /categories สำหรับนับ taskCount และตรวจสอบกฎห้ามลบ C2
-CREATE INDEX IX_tasks_category_id_active
+CREATE INDEX IX_tasks_category_id
     ON tasks (category_id)
     WHERE deleted_at IS NULL;
+
+-- 9. แยกงานที่ถูกลบออกจาก Global Query Filter (deleted_at IS NULL)
+CREATE INDEX IX_tasks_deleted_at
+    ON tasks (deleted_at)
+    WHERE deleted_at IS NOT NULL;
+
+-- 10. คำขอช่วยเหลือ: นับ Badge 'pending' และเรียงคำขอล่าสุดในหน้า Admin
+CREATE INDEX IX_support_requests_status_created_at ON support_requests (status, created_at);
+CREATE INDEX IX_support_requests_user_id ON support_requests (user_id);
 ```
 
 **สรุปเหตุผลสำคัญของ Filtered Index:**  
@@ -91,11 +101,20 @@ CREATE INDEX IX_tasks_category_id_active
 
 ## 6. การออกแบบระบบ Login (JWT), Role (`user`/`admin`) และการแยกงานพนักงาน
 
-- **Stateless JWT Access Token (ไม่สร้างตาราง `refresh_tokens`):** ใช้ `users` เพียงตารางเดียวแล้วออก JWT Access Token ที่มี Claims (`sub` = `users.id` แบบ UUIDv7, `username`, `display_name`, `role`) เพื่อลดความซับซ้อนของสคีมาในเฟสนี้ โดยยังรักษาความปลอดภัยด้วยลายเซ็นเซิร์ฟเวอร์และวันหมดอายุ (`exp`)
-- **เก็บรหัสผ่านเฉพาะ Hash (`password_hash`):** ใช้ `PasswordHasher<User>` (PBKDF2 พร้อม Salt รายบุคคล) ไม่เก็บ Plain Text Password ลงฐานข้อมูลเด็ดขาด
+- **JWT ใน `HttpOnly` Cookie (`SameSite=Lax`) + ตรวจสถานะจริงทุก Request:** ออก JWT ผ่าน `Set-Cookie` (`HttpOnly`) โดยไม่เก็บ Token ใน `localStorage` และมี `AuthSessionValidator` ใน `JwtBearerEvents.OnTokenValidated` ตรวจ `is_active` + `sec_stamp` จากตาราง `users` ทำให้บัญชีที่ถูกปิดใช้งานหรือรีเซ็ตรหัสผ่านหลุดจากระบบทันทีโดยไม่ต้องรอ Token หมดอายุ
+- **เก็บรหัสผ่านเฉพาะ Hash (`password_hash`):** ใช้ `Pbkdf2PasswordHashService` (PBKDF2-SHA256 100,000 รอบ พร้อม Salt สุ่ม 16 ไบต์รายบุคคล) ไม่เก็บ Plain Text Password ลงฐานข้อมูลเด็ดขาด และเข้ารหัสรหัสผ่านด้วย RSA-OAEP-256 ระหว่างทางก่อนส่งเข้า API
 - **แยก `tasks.user_id` (`UNIQUEIDENTIFIER` FK) ออกจาก `created_by` (`NVARCHAR(50)`):**
   - `tasks.user_id` ทำหน้าที่เป็น **เจ้าของงานตัวจริง** เชื่อม FK กับ `users.id` และวางเป็นคอลัมน์นำหน้าใน `IX_tasks_user_id_task_date_active (user_id, task_date)`
   - `TaskService` ดึง `user_id` จาก JWT Claim ของผู้ล็อกอินเท่านั้น (ไม่รับ `userId` จาก Client) ป้องกันการแอบดู/แก้ไขข้ามพนักงาน (IDOR — หากเรียกข้ามคนจะคืน `404`) และคำนวณเพดาน 9 / 14 ชม. แยกตามรายบุคคล
 - **ขอบเขตระหว่าง `user` กับ `admin` บนฐานข้อมูลร่วม:**
   - `projects` และ `categories` เป็น Master Data ส่วนกลาง — `user` อ่านได้เฉพาะที่ใช้เลือกใน Dropdown ส่วน `POST / PUT / DELETE` จำกัดเฉพาะ `role = 'admin'`
   - ตัวเลข `taskCount` และ `totalHours` บนหน้าจัดการ Master Data ของ `admin` นับรวมจากงานของพนักงานทุกคน เพื่อบังคับใช้กฎ `C2` (ห้ามลบหมวดหมู่ที่มีพนักงานใช้งานอยู่) ได้ถูกต้องทั้งระบบ
+
+---
+
+## 7. การออกแบบตาราง `support_requests` (คำขอช่วยเหลือและแจ้งเตือน Admin)
+
+- **เชื่อม `user_id` แบบ Nullable FK (`0..1 : N`):** เมื่อผู้ใช้ที่ยังไม่ล็อกอินส่งคำขอจากหน้า `/login` ระบบจะค้นหา `users` ด้วย `username` — หากตรงกันจะผูก `user_id` ให้อัตโนมัติ (เพื่อให้ Admin กด **"รีเซ็ตรหัสผ่าน"** จากรายการคำขอได้ทันที) แต่หากไม่พบชื่อผู้ใช้จะบันทึก `user_id = NULL` เพื่อให้ Admin ตรวจสอบได้
+- **ป้องกันการเดาชื่อผู้ใช้ (Anti-Username Enumeration):** `POST /api/support-requests` ตอบกลับด้วยข้อความกลาง `"ส่งคำขอถึงผู้ดูแลระบบเรียบร้อยแล้ว"` เหมือนกันทุกกรณี ไม่เปิดเผยว่าชื่อผู้ใช้ที่กรอกมีบัญชีอยู่ในระบบหรือไม่
+- **เก็บเฉพาะ Hash ของรหัสผ่านที่ขอเปลี่ยน (`requested_password_hash`):** รหัสผ่านใหม่ที่ผู้แจ้งกรอกมาจะถูกเข้ารหัส RSA-OAEP-256 ก่อนส่ง และ Backend แปลงเป็น PBKDF2-SHA256 Hash เก็บใน `requested_password_hash` (Admin มองไม่เห็นรหัสผ่านจริง ต้องกดยืนยันผ่าน Confirm Dialog และไม่อนุญาตให้อนุมัติเปลี่ยนรหัสผ่านบัญชี `admin` จากคำขอสาธารณะ โดยระบบจะนำ Hash ไปอัปเดตลง `users.password_hash` แล้วล้างคอลัมน์นี้เป็น `NULL` ทันทีเมื่อ Admin กดอนุมัติ)
+- **แจ้งเตือนแบบ Live Badge + Rate Limiting:** Index `IX_support_requests_status_created_at (status, created_at)` ช่วยให้ Backend นับจำนวน `status = 'pending'` ได้รวดเร็ว เพื่อแสดงตัวเลข Badge สีแดงบนเมนู **คำขอช่วยเหลือ** ของ Admin พร้อมจำกัดความถี่การส่งคำขอสาธารณะ (`/login`, `/register`, `/support-requests`) ด้วย Rate Limiter (`429`)

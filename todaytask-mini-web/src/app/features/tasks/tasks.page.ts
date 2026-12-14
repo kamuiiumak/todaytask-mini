@@ -28,6 +28,11 @@ import {
 } from 'rxjs';
 import { ProjectService } from '../../core/api/project.service';
 import { TaskService } from '../../core/api/task.service';
+import { I18nService, TranslatePipe, TranslationKey } from '../../core/i18n';
+import {
+  getHttpErrorStatus,
+  resolveProblemMessage,
+} from '../../core/interceptors/problem-details.interceptor';
 import {
   getTodayIsoDate,
   TASK_RULES,
@@ -46,7 +51,6 @@ import {
 import { isTaskClosed } from '../today/today-view';
 import {
   buildMonthOptions,
-  formatThaiShortDate,
   hasActiveFilters,
   parseTasksQuery,
 } from './tasks-format';
@@ -100,6 +104,7 @@ const EMPTY_SUMMARY: TaskSummaryDto = {
     MatTooltipModule,
     EmptyStateComponent,
     StatusBadgeComponent,
+    TranslatePipe,
   ],
   templateUrl: './tasks.page.html',
   styleUrl: './tasks.page.scss',
@@ -112,6 +117,7 @@ export class TasksPage {
   private readonly projectService = inject(ProjectService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  protected readonly i18n = inject(I18nService);
 
   protected readonly pageSize = TASK_RULES.DEFAULT_PAGE_SIZE;
   protected readonly displayedColumns: readonly string[] = [
@@ -124,12 +130,15 @@ export class TasksPage {
     'actions',
   ];
 
-  protected readonly statusOptions: readonly TaskStatusMeta[] = [
-    TASK_STATUS_META_MAP.active,
-    TASK_STATUS_META_MAP.completed,
-    TASK_STATUS_META_MAP.pending,
-    TASK_STATUS_META_MAP.closed_without_work,
-  ];
+  protected readonly statusOptions = computed<readonly TaskStatusMeta[]>(() => [
+    { ...TASK_STATUS_META_MAP.active, label: this.i18n.t('status.active') },
+    { ...TASK_STATUS_META_MAP.completed, label: this.i18n.t('status.completed') },
+    { ...TASK_STATUS_META_MAP.pending, label: this.i18n.t('status.pending') },
+    {
+      ...TASK_STATUS_META_MAP.closed_without_work,
+      label: this.i18n.t('status.closed_without_work'),
+    },
+  ]);
 
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   private readonly reloadTick = signal(0);
@@ -144,7 +153,10 @@ export class TasksPage {
   protected readonly hasFilters = computed(() => hasActiveFilters(this.filters()));
 
   protected readonly monthOptions = computed(() =>
-    buildMonthOptions(getTodayIsoDate(), this.filters().month),
+    buildMonthOptions(getTodayIsoDate(), this.filters().month).map((option) => ({
+      value: option.value,
+      label: this.i18n.formatMonth(option.value),
+    })),
   );
 
   protected readonly projects = toSignal(
@@ -210,25 +222,25 @@ export class TasksPage {
     return [
       {
         status: 'active',
-        label: TASK_STATUS_META_MAP.active.label,
+        label: this.i18n.t('status.active' as TranslationKey),
         count: s.active,
         tone: TASK_STATUS_META_MAP.active.tone,
       },
       {
         status: 'completed',
-        label: TASK_STATUS_META_MAP.completed.label,
+        label: this.i18n.t('status.completed' as TranslationKey),
         count: s.completed,
         tone: TASK_STATUS_META_MAP.completed.tone,
       },
       {
         status: 'pending',
-        label: TASK_STATUS_META_MAP.pending.label,
+        label: this.i18n.t('status.pending' as TranslationKey),
         count: s.pending,
         tone: TASK_STATUS_META_MAP.pending.tone,
       },
       {
         status: 'closed_without_work',
-        label: TASK_STATUS_META_MAP.closed_without_work.label,
+        label: this.i18n.t('status.closed_without_work' as TranslationKey),
         count: s.closedWithoutWork,
         tone: TASK_STATUS_META_MAP.closed_without_work.tone,
       },
@@ -259,7 +271,7 @@ export class TasksPage {
   }
 
   protected formatDate(isoDate: string): string {
-    return formatThaiShortDate(isoDate);
+    return this.i18n.formatShortDate(isoDate);
   }
 
   protected onCardClick(status: TaskStatus): void {
@@ -333,26 +345,34 @@ export class TasksPage {
 
     if (task.duration >= TASK_RULES.MIN_HOURS_PER_ENTRY) {
       this.setCompleting(task.id, true);
-      this.taskService.completeTask(task.id, { duration: task.duration }).subscribe({
-        next: (completed) => {
-          this.setCompleting(task.id, false);
-          this.snackBar.open(
-            `ปิดงาน "${completed.title}" (${completed.duration} ชม.) เรียบร้อยแล้ว`,
-            'ปิด',
-            { duration: 3000 },
-          );
-          this.reload();
-        },
-        error: (err: unknown) => {
-          this.setCompleting(task.id, false);
-          const message = extractErrorDetail(
-            err,
-            'ไม่สามารถปิดงานทันทีได้ กรุณาระบุชั่วโมงใหม่',
-          );
-          this.snackBar.open(message, 'ปิด', { duration: 4000 });
-          this.openCompleteDialog(task);
-        },
-      });
+      this.taskService
+        .completeTask(task.id, { duration: task.duration }, { skipErrorSnackbar: true })
+        .subscribe({
+          next: (completed) => {
+            this.setCompleting(task.id, false);
+            this.snackBar.open(
+              `ปิดงาน "${completed.title}" (${completed.duration} ชม.) เรียบร้อยแล้ว`,
+              'ปิด',
+              { duration: 3000 },
+            );
+            this.reload();
+          },
+          error: (err: unknown) => {
+            this.setCompleting(task.id, false);
+            const message = resolveProblemMessage(
+              err,
+              'ไม่สามารถปิดงานได้ กรุณาลองใหม่อีกครั้ง',
+            );
+            this.snackBar.open(message, 'ปิด', { duration: 4000 });
+
+            const status = getHttpErrorStatus(err);
+            if (status === 400) {
+              this.openCompleteDialog(task);
+            } else if (status === 404 || status === 409) {
+              this.reload();
+            }
+          },
+        });
       return;
     }
 
@@ -402,16 +422,4 @@ export class TasksPage {
       queryParamsHandling: 'merge',
     });
   }
-}
-
-function extractErrorDetail(err: unknown, fallback: string): string {
-  if (typeof err === 'object' && err !== null) {
-    if ('detail' in err && typeof err.detail === 'string' && err.detail.trim()) {
-      return err.detail;
-    }
-    if ('message' in err && typeof err.message === 'string' && err.message.trim()) {
-      return err.message;
-    }
-  }
-  return fallback;
 }

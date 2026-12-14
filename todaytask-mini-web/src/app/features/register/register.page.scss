@@ -19,6 +19,12 @@
   flex-direction: column;
   gap: 1.15rem;
 
+  &__topbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: -0.65rem;
+  }
+
   &__header {
     display: flex;
     flex-direction: column;

@@ -366,4 +366,214 @@ public sealed class AuthAndIsolationTests
         await Assert.ThrowsAsync<UnauthorizedProblemException>(() => authService.LoginAsync(
             new LoginRequest { Username = "user02", Password = "ResetByAdmin@2026" }));
     }
+
+    [Fact]
+    public async Task SupportRequests_CreatesForKnownAndUnknownUser_CountsPending_AndApprovesReset()
+    {
+        using var scope = new TestDbScope();
+        await scope.SeedBasicMastersAsync();
+
+        var service = new SupportRequestService(
+            scope.Db,
+            scope.PasswordHasher,
+            scope.RsaEncryption,
+            scope.CurrentUser,
+            scope.Clock);
+        var authService = CreateAuthService(scope);
+
+        using var rsa = RSA.Create();
+        rsa.ImportFromPem(scope.RsaEncryption.PublicKeyPem);
+        var encRequested = Convert.ToBase64String(
+            rsa.Encrypt(Encoding.UTF8.GetBytes("UserChosen@2026"), RSAEncryptionPadding.OaepSHA256));
+
+        // Known user -> matched UserId, stores hash, returns neutral message
+        var knownRes = await service.CreateAsync(new CreateSupportRequestDto
+        {
+            Username = "USER01",
+            RequestType = SupportRequestTypes.ForgotPassword,
+            EncryptedRequestedPassword = encRequested,
+            ContactInfo = "เบอร์ภายใน 1234",
+            Message = "ลืมรหัสผ่านเข้าใช้งานไม่ได้"
+        });
+        Assert.Contains("ส่งคำขอ", knownRes.Message);
+
+        // User still CANNOT log in with requested password before admin approves
+        await Assert.ThrowsAsync<UnauthorizedProblemException>(() => authService.LoginAsync(
+            new LoginRequest { Username = "user01", Password = "UserChosen@2026" }));
+
+        // Unknown user -> same neutral message (anti-enumeration), UserId is null
+        var unknownRes = await service.CreateAsync(new CreateSupportRequestDto
+        {
+            Username = "nobody_99",
+            RequestType = SupportRequestTypes.Other,
+            Message = "แจ้งตรวจสอบบัญชี"
+        });
+        Assert.Equal(knownRes.Message, unknownRes.Message);
+
+        scope.SwitchUser(scope.AdminUser);
+
+        var countBefore = await service.GetPendingCountAsync();
+        Assert.Equal(2, countBefore.PendingCount);
+
+        var list = await service.GetAllAsync(null);
+        Assert.Equal(2, list.Count);
+        var user01Req = Assert.Single(list, r => r.Username == "user01");
+        Assert.Equal(scope.User01.Id, user01Req.UserId);
+        Assert.True(user01Req.HasRequestedPassword);
+        Assert.Equal(SupportRequestStatuses.Pending, user01Req.Status);
+
+        var unknownReq = Assert.Single(list, r => r.Username == "nobody_99");
+        Assert.Null(unknownReq.UserId);
+        Assert.False(unknownReq.HasRequestedPassword);
+
+        // Admin clicks 1-click approve -> password updates without admin knowing plaintext, hash cleared
+        var approved = await service.ApprovePasswordResetAsync(user01Req.Id);
+        Assert.Equal(SupportRequestStatuses.Resolved, approved.Status);
+        Assert.False(approved.HasRequestedPassword);
+        Assert.Equal("admin", approved.ResolvedBy);
+
+        var countAfter = await service.GetPendingCountAsync();
+        Assert.Equal(1, countAfter.PendingCount);
+
+        // user01 can now log in with their own chosen password (and old password no longer works)
+        await Assert.ThrowsAsync<UnauthorizedProblemException>(() => authService.LoginAsync(
+            new LoginRequest { Username = "user01", Password = "User@1234" }));
+
+        var loginWithNew = await authService.LoginAsync(new LoginRequest
+        {
+            Username = "user01",
+            Password = "UserChosen@2026"
+        });
+        Assert.Equal("user01", loginWithNew.User.Username);
+    }
+
+    [Fact]
+    public async Task JwtSessionValidator_RejectsDeactivatedUser_AndRejectsTokensAfterPasswordReset()
+    {
+        using var scope = new TestDbScope();
+        await scope.SeedBasicMastersAsync();
+
+        var authService = CreateAuthService(scope);
+        var validator = new AuthSessionValidator(scope.Db);
+        var handler = new JsonWebTokenHandler();
+
+        static ClaimsPrincipal ToPrincipal(JsonWebTokenHandler jwtHandler, string token)
+        {
+            var jwt = jwtHandler.ReadJsonWebToken(token);
+            return new ClaimsPrincipal(new ClaimsIdentity(jwt.Claims, "Bearer"));
+        }
+
+        var loginRes = await authService.LoginAsync(new LoginRequest
+        {
+            Username = "user01",
+            Password = "User@1234"
+        });
+        var initialPrincipal = ToPrincipal(handler, loginRes.AccessToken);
+
+        var initialCheck = await validator.ValidateAsync(initialPrincipal);
+        Assert.True(initialCheck.IsValid);
+
+        // 1. Admin deactivates user01 -> existing token immediately becomes invalid.
+        scope.SwitchUser(scope.AdminUser);
+        var userAdminService = new UserAdminService(
+            scope.Db,
+            scope.PasswordHasher,
+            scope.RsaEncryption,
+            scope.CurrentUser,
+            scope.Clock);
+        await userAdminService.UpdateStatusAsync(
+            scope.User01.Id,
+            new UpdateUserStatusRequest { IsActive = false });
+
+        var deactivatedCheck = await validator.ValidateAsync(initialPrincipal);
+        Assert.False(deactivatedCheck.IsValid);
+        Assert.Contains("ปิดใช้งาน", deactivatedCheck.FailureDetail);
+
+        // 2. Reactivate and reset password -> pre-reset token remains invalid.
+        await userAdminService.UpdateStatusAsync(
+            scope.User01.Id,
+            new UpdateUserStatusRequest { IsActive = true });
+        await userAdminService.ResetPasswordAsync(
+            scope.User01.Id,
+            new ResetUserPasswordRequest { NewPassword = "AdminReset@2026" });
+
+        var postResetOldTokenCheck = await validator.ValidateAsync(initialPrincipal);
+        Assert.False(postResetOldTokenCheck.IsValid);
+        Assert.Contains("รหัสผ่าน", postResetOldTokenCheck.FailureDetail);
+
+        // 3. Logging in with the reset password issues a valid token.
+        var reloginRes = await authService.LoginAsync(new LoginRequest
+        {
+            Username = "user01",
+            Password = "AdminReset@2026"
+        });
+        var resetPrincipal = ToPrincipal(handler, reloginRes.AccessToken);
+        var resetTokenCheck = await validator.ValidateAsync(resetPrincipal);
+        Assert.True(resetTokenCheck.IsValid);
+
+        // 4. Approving a forgot-password support request also invalidates older tokens.
+        var supportService = new SupportRequestService(
+            scope.Db,
+            scope.PasswordHasher,
+            scope.RsaEncryption,
+            scope.CurrentUser,
+            scope.Clock);
+        await supportService.CreateAsync(new CreateSupportRequestDto
+        {
+            Username = "user01",
+            RequestType = SupportRequestTypes.ForgotPassword,
+            RequestedPassword = "UserApproved@2026"
+        });
+        var pendingReq = Assert.Single(await supportService.GetAllAsync(SupportRequestStatuses.Pending));
+        await supportService.ApprovePasswordResetAsync(pendingReq.Id);
+
+        var postApproveOldTokenCheck = await validator.ValidateAsync(resetPrincipal);
+        Assert.False(postApproveOldTokenCheck.IsValid);
+        Assert.Contains("รหัสผ่าน", postApproveOldTokenCheck.FailureDetail);
+
+        var finalLoginRes = await authService.LoginAsync(new LoginRequest
+        {
+            Username = "user01",
+            Password = "UserApproved@2026"
+        });
+        var finalCheck = await validator.ValidateAsync(ToPrincipal(handler, finalLoginRes.AccessToken));
+        Assert.True(finalCheck.IsValid);
+    }
+
+    [Fact]
+    public async Task SupportRequests_BlocksApprovePasswordReset_ForAdminAccounts()
+    {
+        using var scope = new TestDbScope();
+        await scope.SeedBasicMastersAsync();
+
+        var service = new SupportRequestService(
+            scope.Db,
+            scope.PasswordHasher,
+            scope.RsaEncryption,
+            scope.CurrentUser,
+            scope.Clock);
+        var authService = CreateAuthService(scope);
+
+        await service.CreateAsync(new CreateSupportRequestDto
+        {
+            Username = "admin",
+            RequestType = SupportRequestTypes.ForgotPassword,
+            RequestedPassword = "AttackerChosen@2026",
+            Message = "ลืมรหัสผ่านผู้ดูแลระบบ"
+        });
+
+        scope.SwitchUser(scope.AdminUser);
+        var adminReq = Assert.Single(
+            await service.GetAllAsync(SupportRequestStatuses.Pending),
+            r => r.Username == "admin");
+
+        await Assert.ThrowsAsync<ConflictProblemException>(() => service.ApprovePasswordResetAsync(adminReq.Id));
+
+        // Original admin password still works, attacker password must not work.
+        await Assert.ThrowsAsync<UnauthorizedProblemException>(() => authService.LoginAsync(
+            new LoginRequest { Username = "admin", Password = "AttackerChosen@2026" }));
+        var adminLogin = await authService.LoginAsync(
+            new LoginRequest { Username = "admin", Password = "Admin@1234" });
+        Assert.Equal("admin", adminLogin.User.Username);
+    }
 }
