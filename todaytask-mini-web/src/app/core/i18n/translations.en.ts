@@ -214,4 +214,11 @@ export const EN_TRANSLATIONS: Readonly<Record<TranslationKey, string>> = {
   'support.confirmApproveMsg': 'Approve password change for {{user}} from this request?',
   'support.confirmResolveTitle': 'Confirm Resolution',
   'support.confirmResolveMsg': 'Mark request from {{user}} as resolved?',
+
+  'notif.title': 'Notifications',
+  'notif.ariaLabel': 'Notifications',
+  'notif.markAllRead': 'Mark all as read',
+  'notif.loading': 'Loading notifications...',
+  'notif.empty': 'No notifications',
+  'notif.emptyDesc': 'New alerts will appear here.',
 };

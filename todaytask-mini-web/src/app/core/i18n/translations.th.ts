@@ -212,6 +212,13 @@ export const TH_TRANSLATIONS = {
   'support.confirmApproveMsg': 'ยืนยันเปลี่ยนรหัสผ่านให้ {{user}} ตามคำขอนี้ใช่หรือไม่?',
   'support.confirmResolveTitle': 'ยืนยันการดำเนินการ',
   'support.confirmResolveMsg': 'ยืนยันว่าดำเนินการคำขอของ {{user}} เรียบร้อยแล้วใช่หรือไม่?',
+
+  'notif.title': 'การแจ้งเตือน',
+  'notif.ariaLabel': 'การแจ้งเตือน',
+  'notif.markAllRead': 'อ่านทั้งหมดแล้ว',
+  'notif.loading': 'กำลังโหลดการแจ้งเตือน...',
+  'notif.empty': 'ไม่มีการแจ้งเตือน',
+  'notif.emptyDesc': 'เมื่อมีรายการใหม่จะแสดงที่นี่',
 } as const;
 
 export type TranslationKey = keyof typeof TH_TRANSLATIONS;

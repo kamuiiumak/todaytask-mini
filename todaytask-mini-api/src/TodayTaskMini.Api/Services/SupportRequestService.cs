@@ -12,7 +12,8 @@ public sealed class SupportRequestService(
     IPasswordHashService passwordHashService,
     IRsaEncryptionService rsaEncryptionService,
     ICurrentUserService currentUser,
-    IDateTimeProvider clock) : ISupportRequestService
+    IDateTimeProvider clock,
+    INotificationService? notificationService = null) : ISupportRequestService
 {
     public async Task<CreateSupportRequestResponse> CreateAsync(
         CreateSupportRequestDto request,
@@ -105,6 +106,27 @@ public sealed class SupportRequestService(
         db.SupportRequests.Add(entity);
         await db.SaveChangesAsync(ct);
 
+        if (notificationService is not null)
+        {
+            var typeLabel = requestType switch
+            {
+                SupportRequestTypes.ForgotPassword => "แจ้งลืมรหัสผ่าน",
+                SupportRequestTypes.AccountIssue => "แจ้งปัญหาบัญชี / เข้าสู่ระบบไม่ได้",
+                _ => "ขอความช่วยเหลืออื่นๆ"
+            };
+            var pwSuffix = string.IsNullOrWhiteSpace(entity.RequestedPasswordHash)
+                ? string.Empty
+                : " (ระบุรหัสใหม่มาแล้ว)";
+
+            await notificationService.NotifyAdminsAsync(
+                NotificationTypes.SupportRequestCreated,
+                $"คำขอช่วยเหลือใหม่จาก @{entity.Username}",
+                $"{typeLabel}{pwSuffix}",
+                "/support-requests",
+                entity.Id,
+                ct);
+        }
+
         // Always return a neutral message so callers cannot enumerate existing usernames.
         return new CreateSupportRequestResponse("ส่งคำขอถึงผู้ดูแลระบบเรียบร้อยแล้ว กรุณารอการติดต่อกลับ");
     }
@@ -171,6 +193,19 @@ public sealed class SupportRequestService(
         entity.UpdatedAt = now;
 
         await db.SaveChangesAsync(ct);
+
+        if (notificationService is not null && entity.UserId.HasValue)
+        {
+            await notificationService.NotifyUserAsync(
+                entity.UserId.Value,
+                NotificationTypes.SupportRequestResolved,
+                "คำขอช่วยเหลือได้รับการดำเนินการแล้ว",
+                $"ผู้ดูแลระบบ (@{currentUser.Username}) ดำเนินการคำขอของคุณเรียบร้อยแล้ว",
+                "/today",
+                entity.Id,
+                ct);
+        }
+
         return MapToDto(entity);
     }
 
@@ -217,6 +252,19 @@ public sealed class SupportRequestService(
         entity.UpdatedAt = now;
 
         await db.SaveChangesAsync(ct);
+
+        if (notificationService is not null && entity.UserId.HasValue)
+        {
+            await notificationService.NotifyUserAsync(
+                entity.UserId.Value,
+                NotificationTypes.SupportRequestResolved,
+                "อนุมัติเปลี่ยนรหัสผ่านแล้ว",
+                "ผู้ดูแลระบบอนุมัติเปลี่ยนรหัสผ่านตามคำขอของคุณเรียบร้อยแล้ว",
+                "/today",
+                entity.Id,
+                ct);
+        }
+
         return MapToDto(entity);
     }
 

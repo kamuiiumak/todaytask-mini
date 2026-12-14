@@ -12,7 +12,8 @@ public sealed class UserAdminService(
     IPasswordHashService passwordHashService,
     IRsaEncryptionService rsaEncryptionService,
     ICurrentUserService currentUser,
-    IDateTimeProvider clock) : IUserAdminService
+    IDateTimeProvider clock,
+    INotificationService? notificationService = null) : IUserAdminService
 {
     public async Task<IReadOnlyList<UserAdminDto>> GetAllAsync(CancellationToken ct = default)
     {
@@ -70,6 +71,18 @@ public sealed class UserAdminService(
         user.UpdatedBy = currentUser.Username;
 
         await db.SaveChangesAsync(ct);
+
+        if (notificationService is not null)
+        {
+            await notificationService.NotifyUserAsync(
+                user.Id,
+                NotificationTypes.PasswordReset,
+                "รหัสผ่านของคุณถูกรีเซ็ต",
+                $"ผู้ดูแลระบบ (@{currentUser.Username}) ได้รีเซ็ตรหัสผ่านบัญชีของคุณแล้ว",
+                "/today",
+                user.Id,
+                ct);
+        }
     }
 
     public async Task<UserAdminDto> UpdateStatusAsync(

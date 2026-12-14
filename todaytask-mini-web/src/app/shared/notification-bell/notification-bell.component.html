@@ -1,0 +1,72 @@
+<button
+  mat-icon-button
+  type="button"
+  class="notif-bell__trigger"
+  [matMenuTriggerFor]="notifMenu"
+  [attr.aria-label]="'notif.ariaLabel' | t"
+  [matTooltip]="'notif.title' | t"
+  (menuOpened)="onMenuOpened()"
+>
+  <mat-icon aria-hidden="true">{{ unreadCount() > 0 ? 'notifications_active' : 'notifications' }}</mat-icon>
+  @if (unreadCount() > 0) {
+    <span class="notif-bell__badge" aria-hidden="true">{{ badgeLabel() }}</span>
+  }
+</button>
+
+<mat-menu #notifMenu="matMenu" xPosition="before" class="notif-menu">
+  <div class="notif-menu__header" (click)="$event.stopPropagation()">
+    <span class="notif-menu__title">{{ 'notif.title' | t }}</span>
+    @if (unreadCount() > 0) {
+      <button
+        mat-button
+        type="button"
+        class="notif-menu__mark-all"
+        (click)="onMarkAllRead($event)"
+      >
+        {{ 'notif.markAllRead' | t }}
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="notif-menu__state">
+      <mat-spinner diameter="24" />
+      <span>{{ 'notif.loading' | t }}</span>
+    </div>
+  } @else if (notifications().length === 0) {
+    <div class="notif-menu__empty">
+      <mat-icon aria-hidden="true">notifications_none</mat-icon>
+      <strong>{{ 'notif.empty' | t }}</strong>
+      <span>{{ 'notif.emptyDesc' | t }}</span>
+    </div>
+  } @else {
+    <div class="notif-menu__list">
+      @for (item of notifications(); track item.id) {
+        <button
+          mat-menu-item
+          type="button"
+          class="notif-menu__item"
+          [class.notif-menu__item--unread]="!item.isRead"
+          (click)="onSelect(item)"
+        >
+          <div class="notif-menu__item-row">
+            <span class="notif-menu__item-icon" [class.notif-menu__item-icon--unread]="!item.isRead">
+              <mat-icon aria-hidden="true">{{ iconFor(item.type) }}</mat-icon>
+            </span>
+
+            <div class="notif-menu__item-body">
+              <div class="notif-menu__item-head">
+                <span class="notif-menu__item-title">{{ item.title }}</span>
+                @if (!item.isRead) {
+                  <span class="notif-menu__unread-dot" aria-hidden="true"></span>
+                }
+              </div>
+              <p class="notif-menu__item-msg">{{ item.message }}</p>
+              <span class="notif-menu__item-time">{{ i18n.formatDateTime(item.createdAt) }}</span>
+            </div>
+          </div>
+        </button>
+      }
+    </div>
+  }
+</mat-menu>

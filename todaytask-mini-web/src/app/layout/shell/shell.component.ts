@@ -9,6 +9,7 @@ import { RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { TranslatePipe } from '../../core/i18n';
 import { LanguageSwitcherComponent } from '../../shared/language-switcher/language-switcher.component';
+import { NotificationBellComponent } from '../../shared/notification-bell/notification-bell.component';
 import { SidenavComponent } from '../sidenav/sidenav.component';
 
 @Component({
@@ -22,6 +23,7 @@ import { SidenavComponent } from '../sidenav/sidenav.component';
     RouterOutlet,
     SidenavComponent,
     LanguageSwitcherComponent,
+    NotificationBellComponent,
     TranslatePipe,
   ],
   templateUrl: './shell.component.html',

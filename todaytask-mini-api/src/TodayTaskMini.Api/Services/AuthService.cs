@@ -14,7 +14,8 @@ public sealed partial class AuthService(
     IRsaEncryptionService rsaEncryptionService,
     IJwtTokenService jwtTokenService,
     ICurrentUserService currentUser,
-    IDateTimeProvider clock) : IAuthService
+    IDateTimeProvider clock,
+    INotificationService? notificationService = null) : IAuthService
 {
     [GeneratedRegex(@"^[a-zA-Z0-9._-]{3,50}$")]
     private static partial Regex UsernameRegex();
@@ -127,6 +128,17 @@ public sealed partial class AuthService(
 
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
+
+        if (notificationService is not null)
+        {
+            await notificationService.NotifyAdminsAsync(
+                NotificationTypes.UserRegistered,
+                "มีพนักงานสมัครสมาชิกใหม่",
+                $"{displayName} (@{normalizedLower}) เพิ่งสมัครเข้าใช้งานระบบ",
+                "/users",
+                user.Id,
+                ct);
+        }
 
         var (token, expiresAt) = jwtTokenService.GenerateToken(user);
         return new LoginResponse(

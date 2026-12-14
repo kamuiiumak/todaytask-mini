@@ -576,4 +576,94 @@ public sealed class AuthAndIsolationTests
             new LoginRequest { Username = "admin", Password = "Admin@1234" });
         Assert.Equal("admin", adminLogin.User.Username);
     }
+
+    [Fact]
+    public async Task Notifications_CreatesOnEventsAndPendingTasks_SupportsReadAndEnforcesIsolation()
+    {
+        using var scope = new TestDbScope();
+        var (activeProject, _, activeCategory, _) = await scope.SeedBasicMastersAsync();
+
+        var notificationService = new NotificationService(scope.Db, scope.CurrentUser, scope.Clock);
+        var authService = new AuthService(
+            scope.Db,
+            scope.PasswordHasher,
+            scope.RsaEncryption,
+            new JwtTokenService(scope.JwtOptions, scope.Clock),
+            scope.CurrentUser,
+            scope.Clock,
+            notificationService);
+        var supportService = new SupportRequestService(
+            scope.Db,
+            scope.PasswordHasher,
+            scope.RsaEncryption,
+            scope.CurrentUser,
+            scope.Clock,
+            notificationService);
+
+        // 1. Registering a new user notifies admins; submitting support request also notifies admins.
+        await authService.RegisterAsync(new RegisterRequest
+        {
+            Username = "emp_new01",
+            DisplayName = "พนักงานใหม่",
+            Password = "NewEmp@2026"
+        });
+        await supportService.CreateAsync(new CreateSupportRequestDto
+        {
+            Username = "user01",
+            RequestType = SupportRequestTypes.ForgotPassword,
+            RequestedPassword = "UserNotif@2026"
+        });
+
+        scope.SwitchUser(scope.AdminUser);
+        var adminList = await notificationService.GetMyNotificationsAsync();
+        Assert.Equal(2, adminList.UnreadCount);
+        Assert.Contains(adminList.Items, n => n.Type == NotificationTypes.UserRegistered && n.LinkUrl == "/users");
+        Assert.Contains(adminList.Items, n => n.Type == NotificationTypes.SupportRequestCreated && n.LinkUrl == "/support-requests");
+
+        var pendingSupport = Assert.Single(await supportService.GetAllAsync(SupportRequestStatuses.Pending));
+        await supportService.ApprovePasswordResetAsync(pendingSupport.Id);
+
+        // 2. Seed one past-due open task for user01 -> generates one daily task_pending_reminder + keeps support resolved notification.
+        scope.Db.Tasks.Add(new TaskItem
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = scope.User01.Id,
+            ProjectId = activeProject.Id,
+            CategoryId = activeCategory.Id,
+            Title = "งานค้างทดสอบแจ้งเตือน",
+            TaskDate = scope.Clock.BangkokToday.AddDays(-1),
+            Duration = 2m,
+            CreatedAt = scope.Clock.UtcNow.AddDays(-1),
+            CreatedBy = scope.User01.Username,
+            UpdatedAt = scope.Clock.UtcNow.AddDays(-1),
+            UpdatedBy = scope.User01.Username
+        });
+        await scope.Db.SaveChangesAsync();
+
+        scope.SwitchUser(scope.User01);
+        var firstFetch = await notificationService.GetMyNotificationsAsync();
+        var secondFetch = await notificationService.GetMyNotificationsAsync();
+        Assert.Equal(firstFetch.Items.Count, secondFetch.Items.Count);
+        Assert.Single(secondFetch.Items, n => n.Type == NotificationTypes.TaskPendingReminder);
+        Assert.Single(secondFetch.Items, n => n.Type == NotificationTypes.SupportRequestResolved);
+        Assert.Equal(2, secondFetch.UnreadCount);
+
+        // 3. Another employee (user02) cannot mark user01's notification as read -> 404.
+        var user01NotifId = secondFetch.Items[0].Id;
+        scope.SwitchUser(scope.User02);
+        await Assert.ThrowsAsync<NotFoundProblemException>(() => notificationService.MarkAsReadAsync(user01NotifId));
+
+        // 4. user01 marks one as read, then marks all as read -> unread count drops to 0.
+        scope.SwitchUser(scope.User01);
+        var readOne = await notificationService.MarkAsReadAsync(user01NotifId);
+        Assert.True(readOne.IsRead);
+        Assert.NotNull(readOne.ReadAt);
+
+        var countAfterOne = await notificationService.GetUnreadCountAsync();
+        Assert.Equal(1, countAfterOne.UnreadCount);
+
+        await notificationService.MarkAllAsReadAsync();
+        var countAfterAll = await notificationService.GetUnreadCountAsync();
+        Assert.Equal(0, countAfterAll.UnreadCount);
+    }
 }

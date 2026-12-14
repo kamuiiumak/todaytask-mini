@@ -17,7 +17,7 @@
 
 - **ตรงตาม API Contract (A5) และ Frontend:** ในโจทย์หน้า 4 ตัวอย่าง `TaskDto` แสดง `"id": "3f2c..."` และฝั่ง Angular (`todaytask-mini-web`) ออกแบบ DTO เป็น `string` ไว้แล้ว จึงใช้ร่วมกันได้ทันทีโดยไม่ต้องเปลี่ยนสัญญา
 - **ใช้ `Guid.CreateVersion7()` (UUIDv7) ใน .NET 10:** แก้ปัญหาจุดอ่อนของ `Guid` แบบสุ่ม (`UUIDv4`) ที่มักทำให้ B-Tree Clustered Index เกิด Fragmentation/Page Split — เพราะ **UUIDv7 เรียงลำดับตามเวลา (Time-ordered)** จึง insert ต่อท้าย B-Tree ได้ใกล้เคียง `int` แต่ยังได้ข้อดีด้านความไม่ซ้ำระดับระบบกระจายและไม่เปิดเผยจำนวนรายการ (ID Enumeration)
-- **เป็นชนิดเดียวกันทุกตาราง (B2.1):** ทั้ง `users`, `projects`, `categories`, `tasks`, `support_requests` ใช้ `UNIQUEIDENTIFIER` เหมือนกันทั้งหมด (รวมถึง Foreign Key `tasks.user_id` และ `support_requests.user_id` ที่เชื่อมกับ `users.id`)
+- **เป็นชนิดเดียวกันทุกตาราง (B2.1):** ทั้ง `users`, `projects`, `categories`, `tasks`, `support_requests`, `notifications` ใช้ `UNIQUEIDENTIFIER` เหมือนกันทั้งหมด (รวมถึง Foreign Key `tasks.user_id`, `support_requests.user_id`, และ `notifications.user_id` ที่เชื่อมกับ `users.id`)
 
 ---
 
@@ -41,6 +41,7 @@
 | **`projects`** | **ห้ามลบ (`P3`)** | ไม่มีคอลัมน์ `deleted_at` และไม่มี endpoint `DELETE` ให้เปลี่ยน `status` เป็น `on_hold` หรือ `completed` แทน และใช้ FK `ON DELETE NO ACTION` กันลบในระดับ DB |
 | **`categories`** | **Hard Delete ได้เมื่อไร้การใช้งาน (`C2`)** | ถ้า `taskCount === 0` ลบแถวออกจาก DB ได้จริง; ถ้ายังมีงานใช้อยู่ Service คืน `409 Conflict` และ DB มี FK `ON DELETE NO ACTION` กันอีกชั้น (แนะนำให้ผู้ใช้กดปิด `is_active = 0` แทน) |
 | **`support_requests`** | **เก็บประวัติคำขอ (`resolved`)** | เปลี่ยน `status` จาก `pending` เป็น `resolved` พร้อมบันทึก `resolved_by` และ `resolved_at` เพื่อให้ Admin ตรวจสอบย้อนหลังได้ |
+| **`notifications`** | **เก็บประวัติการอ่าน (`is_read`, `read_at`)** | ผูกตาม `user_id` และบังคับความสอดคล้องของสถานะอ่านด้วย `CK_notifications_read_consistency` (ไม่ลบเมื่ออ่านแล้วเพื่อให้ดูย้อนหลังได้) |
 
 **แยกชัดจาก Bonus ข้อ 46 (`closed_without_work`):**  
 - **ลบงาน (`DELETE /api/tasks/{id}`):** อัปเดต `deleted_at` + `delete_reason` → งาน **หายไปจากทุกหน้า** และ **ไม่นับชั่วโมงรวม** (`R11`)
@@ -92,6 +93,10 @@ CREATE INDEX IX_tasks_deleted_at
 -- 10. คำขอช่วยเหลือ: นับ Badge 'pending' และเรียงคำขอล่าสุดในหน้า Admin
 CREATE INDEX IX_support_requests_status_created_at ON support_requests (status, created_at);
 CREATE INDEX IX_support_requests_user_id ON support_requests (user_id);
+
+-- 11. การแจ้งเตือน: นับจำนวนที่ยังไม่อ่านและเรียงแจ้งเตือนล่าสุดของแต่ละผู้ใช้
+CREATE INDEX IX_notifications_user_id_is_read_created_at
+    ON notifications (user_id, is_read, created_at);
 ```
 
 **สรุปเหตุผลสำคัญของ Filtered Index:**  
@@ -118,3 +123,12 @@ CREATE INDEX IX_support_requests_user_id ON support_requests (user_id);
 - **ป้องกันการเดาชื่อผู้ใช้ (Anti-Username Enumeration):** `POST /api/support-requests` ตอบกลับด้วยข้อความกลาง `"ส่งคำขอถึงผู้ดูแลระบบเรียบร้อยแล้ว"` เหมือนกันทุกกรณี ไม่เปิดเผยว่าชื่อผู้ใช้ที่กรอกมีบัญชีอยู่ในระบบหรือไม่
 - **เก็บเฉพาะ Hash ของรหัสผ่านที่ขอเปลี่ยน (`requested_password_hash`):** รหัสผ่านใหม่ที่ผู้แจ้งกรอกมาจะถูกเข้ารหัส RSA-OAEP-256 ก่อนส่ง และ Backend แปลงเป็น PBKDF2-SHA256 Hash เก็บใน `requested_password_hash` (Admin มองไม่เห็นรหัสผ่านจริง ต้องกดยืนยันผ่าน Confirm Dialog และไม่อนุญาตให้อนุมัติเปลี่ยนรหัสผ่านบัญชี `admin` จากคำขอสาธารณะ โดยระบบจะนำ Hash ไปอัปเดตลง `users.password_hash` แล้วล้างคอลัมน์นี้เป็น `NULL` ทันทีเมื่อ Admin กดอนุมัติ)
 - **แจ้งเตือนแบบ Live Badge + Rate Limiting:** Index `IX_support_requests_status_created_at (status, created_at)` ช่วยให้ Backend นับจำนวน `status = 'pending'` ได้รวดเร็ว เพื่อแสดงตัวเลข Badge สีแดงบนเมนู **คำขอช่วยเหลือ** ของ Admin พร้อมจำกัดความถี่การส่งคำขอสาธารณะ (`/login`, `/register`, `/support-requests`) ด้วย Rate Limiter (`429`)
+
+---
+
+## 8. การออกแบบตาราง `notifications` (ระบบแจ้งเตือนในแอป)
+
+- **กล่องแจ้งเตือนรายบุคคล (`user_id` FK):** แยกแจ้งเตือนของแต่ละผู้ใช้ (`user` หรือ `admin`) อย่างอิสระ และใช้ `ON DELETE NO ACTION` ร่วมกับนโยบายไม่ลบบัญชี (`is_active = 0`)
+- **ความสอดคล้องของสถานะการอ่าน (`CK_notifications_read_consistency`):** บังคับระดับ DB ว่าถ้า `is_read = 0` ค่า `read_at` ต้องเป็น `NULL` และเมื่ออ่านแล้ว (`is_read = 1`) ต้องมีเวลา `read_at` กำกับเสมอ
+- **รองรับการลิงก์กลับต้นเรื่อง (`link_url` + `reference_id`):** เก็บทั้ง URL ปลายทางและรหัสอ้างอิง เพื่อให้กดจากกระดิ่งแจ้งเตือนแล้วพาไปหน้าที่เกี่ยวข้องได้ทันที (เช่น `/support-requests`, `/users`, `/tasks?status=pending`)
+- **Index `IX_notifications_user_id_is_read_created_at (user_id, is_read, created_at)`:** ใช้คอลัมน์เดียวรองรับทั้งการนับ Badge ที่ยังไม่อ่าน (`WHERE user_id = @uid AND is_read = 0`) และการดึงแจ้งเตือนล่าสุดเรียงตามเวลา

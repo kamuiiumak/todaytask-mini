@@ -110,7 +110,26 @@
 
 ---
 
-## 6. วิธีคำนวณ `status` ของงาน (ตามข้อ B2.8 และ A4)
+## 6. ตาราง `notifications` (การแจ้งเตือนภายในระบบ)
+
+เก็บรายการแจ้งเตือนรายบุคคล (`user_id`) เพื่อแสดงตัวเลขแจ้งเตือน (Unread Badge) และประวัติการอ่านทั้งฝั่งพนักงานและผู้ดูแลระบบ
+
+| ลำดับ | ชื่อคอลัมน์ | ชนิดข้อมูล (SQL Server) | NULL ได้ไหม | Default | Constraint / Index | คำอธิบาย |
+|---|---|---|---|---|---|---|
+| 1 | `id` | `UNIQUEIDENTIFIER` | NO | — *(สร้างจาก App UUIDv7)* | `PK_notifications` | รหัสประจำการแจ้งเตือน (Primary Key) |
+| 2 | `user_id` | `UNIQUEIDENTIFIER` | NO | — | `FK_notifications_users_user_id`, `IX_notifications_user_id_is_read_created_at` | อ้างอิง `users.id` ผู้รับการแจ้งเตือน |
+| 3 | `type` | `VARCHAR(40)` | NO | `'system'` | `CK_notifications_type` | ประเภทแจ้งเตือน (`support_request_created` \| `support_request_resolved` \| `user_registered` \| `task_pending_reminder` \| `password_reset` \| `system`) |
+| 4 | `title` | `NVARCHAR(150)` | NO | — | — | หัวข้อแจ้งเตือนแบบสั้น |
+| 5 | `message` | `NVARCHAR(500)` | NO | — | — | ข้อความรายละเอียดการแจ้งเตือน |
+| 6 | `link_url` | `NVARCHAR(255)` | YES | `NULL` | — | เส้นทางหน้าเว็บปลายทางเมื่อคลิก (เช่น `/support-requests`, `/users`, `/tasks?status=pending`) |
+| 7 | `reference_id` | `UNIQUEIDENTIFIER` | YES | `NULL` | — | รหัสอ้างอิงเรคคอร์ดต้นเรื่อง (เช่น `support_requests.id`, `users.id`) |
+| 8 | `is_read` | `BIT` | NO | `0` | `CK_notifications_read_consistency`, `IX_notifications_user_id_is_read_created_at` | สถานะการอ่าน (`0` = ยังไม่อ่าน, `1` = อ่านแล้ว) |
+| 9 | `read_at` | `DATETIMEOFFSET(7)` | YES | `NULL` | `CK_notifications_read_consistency` | วัน-เวลาที่กดอ่าน (ต้องสัมพันธ์กับ `is_read`) |
+| 10 | `created_at` | `DATETIMEOFFSET(7)` | NO | `SYSDATETIMEOFFSET()` | `IX_notifications_user_id_is_read_created_at` | วัน-เวลาที่สร้างการแจ้งเตือน |
+
+---
+
+## 7. วิธีคำนวณ `status` ของงาน (ตามข้อ B2.8 และ A4)
 
 ตาราง `tasks` **ไม่เก็บคอลัมน์ `status`** เพื่อป้องกันข้อมูลล้าสมัยเมื่อเปลี่ยนวัน แต่ Backend จะคำนวณในฟังก์ชันเดียว (`TaskStatusCalculator`) ด้วยลำดับความสำคัญจากบนลงล่าง **(ข้อบนชนะข้อล่าง)**:
 
@@ -133,7 +152,7 @@
 
 ---
 
-## 7. สรุป Constraints และ Indexes ทั้งหมด
+## 8. สรุป Constraints และ Indexes ทั้งหมด
 
 ### Check & Unique Constraints
 | ชื่อ Constraint | ตาราง | เงื่อนไข | อ้างอิงกฎ |
@@ -150,6 +169,8 @@
 | `CK_tasks_soft_delete_consistency` | `tasks` | `([deleted_at] IS NULL AND [delete_reason] IS NULL) OR ([deleted_at] IS NOT NULL AND LEN(LTRIM(RTRIM([delete_reason]))) >= 10)` | `R10` / `R11` |
 | `CK_support_requests_type` | `support_requests` | `request_type IN ('forgot_password', 'account_issue', 'other')` | ประเภทคำขอช่วยเหลือ |
 | `CK_support_requests_status` | `support_requests` | `status IN ('pending', 'resolved')` | สถานะคำขอช่วยเหลือ |
+| `CK_notifications_type` | `notifications` | `type IN ('support_request_created', 'support_request_resolved', 'user_registered', 'task_pending_reminder', 'password_reset', 'system')` | ประเภทการแจ้งเตือน |
+| `CK_notifications_read_consistency` | `notifications` | `([is_read] = 0 AND [read_at] IS NULL) OR ([is_read] = 1 AND [read_at] IS NOT NULL)` | ความสอดคล้องของสถานะการอ่านกับเวลาที่อ่าน |
 
 ### Indexes
 | ชื่อ Index | ตาราง | คอลัมน์ / Filter | ใช้กับ Query / หน้าจอ |
@@ -163,10 +184,11 @@
 | `IX_tasks_deleted_at` | `tasks` | `(deleted_at)` `WHERE deleted_at IS NOT NULL` | แยกกลุ่มงานที่ถูกลบออกจาก Global Query Filter (`deleted_at IS NULL`) และตรวจสอบประวัติงานที่ถูกลบ |
 | `IX_support_requests_status_created_at` | `support_requests` | `(status, created_at)` | นับจำนวน `pending` สำหรับ Badge แจ้งเตือนและเรียงคำขอล่าสุดในหน้า Admin |
 | `IX_support_requests_user_id` | `support_requests` | `(user_id)` | เชื่อมคำขอช่วยเหลือกับข้อมูลพนักงาน (`DisplayName`, `IsActive`) |
+| `IX_notifications_user_id_is_read_created_at` | `notifications` | `(user_id, is_read, created_at)` | นับ Unread Count (`is_read = 0`) และดึงรายการแจ้งเตือนล่าสุดของแต่ละผู้ใช้ |
 
 ---
 
-## 8. แผนข้อมูลตั้งต้น (Seed Data ตาม B4 + ระบบ Login)
+## 9. แผนข้อมูลตั้งต้น (Seed Data ตาม B4 + ระบบ Login)
 
 - **ผู้ใช้งาน (3 บัญชี — รหัสผ่าน Hash ด้วย `Pbkdf2PasswordHashService`):**
   - `admin` (`role = admin`) — ผู้ดูแลระบบ จัดการโครงการ/หมวดหมู่และดูภาพรวม

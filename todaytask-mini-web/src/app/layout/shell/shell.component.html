@@ -21,10 +21,12 @@
         </button>
         <span class="shell__toolbar-title">TodayTask Mini</span>
         <span class="shell__toolbar-spacer"></span>
+        <app-notification-bell />
         <app-language-switcher [compact]="true" />
       </mat-toolbar>
     } @else {
       <div class="shell__topbar">
+        <app-notification-bell />
         <app-language-switcher [compact]="true" />
       </div>
     }
