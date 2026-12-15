@@ -1,6 +1,6 @@
 <h2 mat-dialog-title class="complete-dialog__title">
   <mat-icon class="complete-dialog__icon" aria-hidden="true">task_alt</mat-icon>
-  <span>ปิดงาน</span>
+  <span>{{ 'completeDialog.title' | t }}</span>
 </h2>
 
 <form [formGroup]="form" (ngSubmit)="onSubmit()">
@@ -15,26 +15,25 @@
     }
 
     <mat-form-field appearance="outline" class="complete-dialog__field">
-      <mat-label>ชั่วโมงทำงานจริง</mat-label>
+      <mat-label>{{ 'completeDialog.durationLabel' | t }}</mat-label>
       <input
         matInput
         type="number"
         formControlName="duration"
         [min]="rules.MIN_HOURS_PER_ENTRY"
         [step]="rules.HOUR_STEP"
-        placeholder="เช่น 1.5"
+        [placeholder]="'completeDialog.durationPlaceholder' | t"
       />
       <mat-hint>
-        ขั้นต่ำ {{ rules.MIN_HOURS_PER_ENTRY }} ชม. (เพิ่มทีละ {{ rules.HOUR_STEP }}) | สูงสุดต่อวัน:
-        {{ rules.MAX_DAILY_HOURS_HARD }} ชม.
+        {{ 'completeDialog.durationHint' | t: { min: rules.MIN_HOURS_PER_ENTRY, step: rules.HOUR_STEP, max: rules.MAX_DAILY_HOURS_HARD } }}
       </mat-hint>
 
       @if (form.controls.duration.hasError('required')) {
-        <mat-error>กรุณาระบุชั่วโมงทำงานจริง</mat-error>
+        <mat-error>{{ 'completeDialog.durationRequired' | t }}</mat-error>
       } @else if (form.controls.duration.hasError('min')) {
-        <mat-error>ต้องระบุเวลาอย่างน้อย {{ rules.MIN_HOURS_PER_ENTRY }} ชั่วโมงต่องาน</mat-error>
+        <mat-error>{{ 'completeDialog.durationMin' | t: { min: rules.MIN_HOURS_PER_ENTRY } }}</mat-error>
       } @else if (form.controls.duration.hasError('step')) {
-        <mat-error>กรุณากรอกชั่วโมงเป็นทวีคูณของ {{ rules.HOUR_STEP }} ชม.</mat-error>
+        <mat-error>{{ 'completeDialog.durationStep' | t: { step: rules.HOUR_STEP } }}</mat-error>
       } @else if (form.controls.duration.errors?.['serverError']) {
         <mat-error>{{ form.controls.duration.errors?.['serverError'] }}</mat-error>
       }
@@ -43,13 +42,13 @@
 
   <mat-dialog-actions align="end">
     <button mat-button type="button" [disabled]="saving()" [mat-dialog-close]="undefined">
-      ยกเลิก
+      {{ 'common.cancel' | t }}
     </button>
     <button mat-flat-button type="submit" [disabled]="saving()">
       @if (saving()) {
         <mat-spinner diameter="18" class="complete-dialog__spinner" />
       }
-      <span>ยืนยันปิดงาน</span>
+      <span>{{ 'completeDialog.submit' | t }}</span>
     </button>
   </mat-dialog-actions>
 </form>

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -17,6 +18,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { ProjectService } from '../../../core/api/project.service';
 import { PROJECT_RULES } from '../../../core/config/task-rules';
+import { I18nService, TranslatePipe, TranslationKey } from '../../../core/i18n';
 import { ProblemDetails } from '../../../core/models/common.model';
 import {
   CreateProjectRequest,
@@ -47,6 +49,7 @@ export interface ProjectDialogData {
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    TranslatePipe,
   ],
   templateUrl: './project-dialog.component.html',
   styleUrl: './project-dialog.component.scss',
@@ -57,10 +60,16 @@ export class ProjectDialogComponent {
   private readonly projectService = inject(ProjectService);
   private readonly dialogRef = inject(MatDialogRef<ProjectDialogComponent, ProjectDto | undefined>);
   private readonly cdr = inject(ChangeDetectorRef);
+  protected readonly i18n = inject(I18nService);
 
   protected readonly data = inject<ProjectDialogData>(MAT_DIALOG_DATA);
   protected readonly isEdit = this.data.mode === 'edit';
-  protected readonly statusOptions = PROJECT_STATUS_OPTIONS;
+  protected readonly statusOptions = computed(() =>
+    PROJECT_STATUS_OPTIONS.map((opt) => ({
+      value: opt.value,
+      label: this.i18n.t(`projectStatus.${opt.value}` as TranslationKey),
+    })),
+  );
   protected readonly presetColors = PROJECT_PRESET_COLORS;
   protected readonly maxCodeLength = PROJECT_RULES.CODE_MAX_LENGTH;
 
@@ -171,7 +180,7 @@ export class ProjectDialogComponent {
 
   private handleSubmitError(err: unknown): void {
     if (!(err instanceof HttpErrorResponse)) {
-      this.submitError.set('เกิดข้อผิดพลาดในการบันทึกโครงการ กรุณาลองใหม่อีกครั้ง');
+      this.submitError.set(this.i18n.t('projectDialog.unexpectedError'));
       return;
     }
 
@@ -179,7 +188,9 @@ export class ProjectDialogComponent {
 
     if (err.status === 409) {
       const duplicateMsg =
-        problem?.errors?.['code']?.[0] ?? problem?.detail ?? 'รหัสโครงการนี้ถูกใช้งานแล้ว';
+        problem?.errors?.['code']?.[0] ??
+        problem?.detail ??
+        this.i18n.t('projectDialog.codeDuplicate');
       this.setCodeServerError(duplicateMsg);
       return;
     }
@@ -204,13 +215,15 @@ export class ProjectDialogComponent {
       }
 
       if (!mappedToField) {
-        this.submitError.set(problem.detail ?? problem.title ?? 'ข้อมูลโครงการไม่ถูกต้อง');
+        this.submitError.set(
+          problem.detail ?? problem.title ?? this.i18n.t('projectDialog.invalidData'),
+        );
       }
       return;
     }
 
     this.submitError.set(
-      problem?.detail ?? problem?.title ?? 'ไม่สามารถบันทึกข้อมูลโครงการได้ กรุณาลองใหม่อีกครั้ง',
+      problem?.detail ?? problem?.title ?? this.i18n.t('projectDialog.saveError'),
     );
   }
 

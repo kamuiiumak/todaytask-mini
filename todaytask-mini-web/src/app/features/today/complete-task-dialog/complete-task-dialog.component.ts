@@ -15,6 +15,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TaskService } from '../../../core/api/task.service';
 import { TASK_RULES } from '../../../core/config/task-rules';
+import { I18nService, TranslatePipe } from '../../../core/i18n';
 import { TaskDto } from '../../../core/models/task.model';
 import {
   applyProblemErrors,
@@ -37,6 +38,7 @@ export interface CompleteTaskDialogData {
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    TranslatePipe,
   ],
   templateUrl: './complete-task-dialog.component.html',
   styleUrl: './complete-task-dialog.component.scss',
@@ -49,6 +51,7 @@ export class CompleteTaskDialogComponent {
     MatDialogRef<CompleteTaskDialogComponent, TaskDto | undefined>,
   );
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly i18n = inject(I18nService);
 
   protected readonly data = inject<CompleteTaskDialogData>(MAT_DIALOG_DATA);
   protected readonly rules = TASK_RULES;
@@ -104,7 +107,7 @@ export class CompleteTaskDialogComponent {
         const generalError = applyProblemErrors(
           err,
           this.form.controls,
-          'ไม่สามารถปิดงานได้ กรุณาลองใหม่อีกครั้ง',
+          this.i18n.t('completeDialog.error'),
         );
         this.submitError.set(generalError);
         this.cdr.markForCheck();

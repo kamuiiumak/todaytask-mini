@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { UserAdminService } from '../../../core/api/user-admin.service';
+import { I18nService, TranslatePipe } from '../../../core/i18n';
 import { UserAdminDto } from '../../../core/models/user-admin.model';
 import { applyProblemErrors, clearServerErrors } from '../../../shared/forms/form-utils';
 
@@ -43,6 +44,7 @@ function matchPasswordValidator(newPasswordControl: AbstractControl<string>): Va
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    TranslatePipe,
   ],
   templateUrl: './reset-password-dialog.component.html',
   styleUrl: './reset-password-dialog.component.scss',
@@ -52,6 +54,7 @@ export class ResetPasswordDialogComponent {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly userAdminService = inject(UserAdminService);
   private readonly dialogRef = inject(MatDialogRef<ResetPasswordDialogComponent, boolean>);
+  private readonly i18n = inject(I18nService);
 
   protected readonly data = inject<ResetPasswordDialogData>(MAT_DIALOG_DATA);
   protected readonly hideNew = signal(true);
@@ -110,7 +113,7 @@ export class ResetPasswordDialogComponent {
         const message = applyProblemErrors(
           err,
           this.form.controls,
-          'ไม่สามารถรีเซ็ตรหัสผ่านได้ กรุณาลองใหม่อีกครั้ง',
+          this.i18n.t('resetPwDialog.error'),
         );
         this.formError.set(message);
       },

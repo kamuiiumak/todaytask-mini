@@ -16,6 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { map } from 'rxjs';
 import { TaskService } from '../../../core/api/task.service';
 import { TASK_RULES } from '../../../core/config/task-rules';
+import { I18nService, TranslatePipe } from '../../../core/i18n';
 import { TaskDto } from '../../../core/models/task.model';
 import {
   applyProblemErrors,
@@ -39,6 +40,7 @@ export interface DeleteTaskDialogData {
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    TranslatePipe,
   ],
   templateUrl: './delete-task-dialog.component.html',
   styleUrl: './delete-task-dialog.component.scss',
@@ -51,6 +53,7 @@ export class DeleteTaskDialogComponent {
     MatDialogRef<DeleteTaskDialogComponent, boolean | undefined>,
   );
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly i18n = inject(I18nService);
 
   protected readonly data = inject<DeleteTaskDialogData>(MAT_DIALOG_DATA);
   protected readonly minReasonChars = TASK_RULES.MIN_DELETE_REASON_CHARS;
@@ -104,7 +107,7 @@ export class DeleteTaskDialogComponent {
         const generalError = applyProblemErrors(
           err,
           this.form.controls,
-          'ไม่สามารถลบงานได้ กรุณาลองใหม่อีกครั้ง',
+          this.i18n.t('deleteDialog.error'),
         );
         this.submitError.set(generalError);
         this.cdr.markForCheck();

@@ -1,13 +1,13 @@
 <h2 mat-dialog-title class="delete-dialog__title">
   <mat-icon class="delete-dialog__icon" aria-hidden="true">delete_outline</mat-icon>
-  <span>ลบงาน</span>
+  <span>{{ 'deleteDialog.title' | t }}</span>
 </h2>
 
 <form [formGroup]="form" (ngSubmit)="onSubmit()">
   <mat-dialog-content class="delete-dialog__content">
     <p class="delete-dialog__task-name">{{ data.task.title }}</p>
     <p class="delete-dialog__note">
-      งานที่ลบจะถูกซ่อนออกจากทุกรายการและไม่ถูกนับในชั่วโมงรวม (Soft delete) กรุณาระบุเหตุผลประกอบ
+      {{ 'deleteDialog.note' | t }}
     </p>
 
     @if (submitError()) {
@@ -18,21 +18,21 @@
     }
 
     <mat-form-field appearance="outline" class="delete-dialog__field">
-      <mat-label>เหตุผลในการลบงาน</mat-label>
+      <mat-label>{{ 'deleteDialog.reasonLabel' | t }}</mat-label>
       <textarea
         matInput
         formControlName="reason"
         rows="3"
-        placeholder="ระบุเหตุผลอย่างน้อย 10 ตัวอักษร"
+        [placeholder]="'deleteDialog.reasonPlaceholder' | t: { min: minReasonChars }"
       ></textarea>
       <mat-hint>
-        {{ trimmedLength() }} / {{ minReasonChars }} ตัวอักษรขั้นต่ำ
+        {{ 'deleteDialog.reasonHint' | t: { current: trimmedLength(), min: minReasonChars } }}
       </mat-hint>
 
       @if (form.controls.reason.hasError('required')) {
-        <mat-error>กรุณาระบุเหตุผลในการลบงาน</mat-error>
+        <mat-error>{{ 'deleteDialog.reasonRequired' | t }}</mat-error>
       } @else if (form.controls.reason.hasError('minlength')) {
-        <mat-error>กรุณาระบุเหตุผลอย่างน้อย {{ minReasonChars }} ตัวอักษร</mat-error>
+        <mat-error>{{ 'deleteDialog.reasonMin' | t: { min: minReasonChars } }}</mat-error>
       } @else if (form.controls.reason.errors?.['serverError']) {
         <mat-error>{{ form.controls.reason.errors?.['serverError'] }}</mat-error>
       }
@@ -41,7 +41,7 @@
 
   <mat-dialog-actions align="end">
     <button mat-button type="button" [disabled]="saving()" [mat-dialog-close]="undefined">
-      ยกเลิก
+      {{ 'common.cancel' | t }}
     </button>
     <button
       mat-flat-button
@@ -52,7 +52,7 @@
       @if (saving()) {
         <mat-spinner diameter="18" class="delete-dialog__spinner" />
       }
-      <span>ยืนยันลบงาน</span>
+      <span>{{ 'deleteDialog.submit' | t }}</span>
     </button>
   </mat-dialog-actions>
 </form>

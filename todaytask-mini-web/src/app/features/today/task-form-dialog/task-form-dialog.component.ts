@@ -30,6 +30,7 @@ import { CategoryService } from '../../../core/api/category.service';
 import { ProjectService } from '../../../core/api/project.service';
 import { TaskService } from '../../../core/api/task.service';
 import { TASK_RULES } from '../../../core/config/task-rules';
+import { I18nService, TranslatePipe } from '../../../core/i18n';
 import { CategoryDto } from '../../../core/models/category.model';
 import { ProjectDto } from '../../../core/models/project.model';
 import {
@@ -70,6 +71,7 @@ export interface TaskFormDialogData {
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    TranslatePipe,
   ],
   providers: [
     provideNativeDateAdapter(),
@@ -87,6 +89,7 @@ export class TaskFormDialogComponent implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<TaskFormDialogComponent, TaskDto | undefined>);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly i18n = inject(I18nService);
 
   private optionsSub?: Subscription;
 
@@ -213,7 +216,7 @@ export class TaskFormDialogComponent implements OnInit {
       },
       error: () => {
         this.loadingOptions.set(false);
-        this.optionsError.set('ไม่สามารถโหลดรายชื่อโครงการและหมวดหมู่ได้ กรุณาลองใหม่');
+        this.optionsError.set(this.i18n.t('taskDialog.loadOptionsError'));
       },
     });
   }
@@ -268,7 +271,7 @@ export class TaskFormDialogComponent implements OnInit {
         const generalError = applyProblemErrors(
           err,
           this.form.controls,
-          'ไม่สามารถบันทึกงานได้ กรุณาลองใหม่อีกครั้ง',
+          this.i18n.t('taskDialog.saveError'),
         );
         this.submitError.set(generalError);
         this.cdr.markForCheck();

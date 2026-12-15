@@ -18,7 +18,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subscription } from 'rxjs';
 import { CategoryService } from '../../core/api/category.service';
 import { CATEGORY_RULES } from '../../core/config/task-rules';
-import { TranslatePipe } from '../../core/i18n';
+import { I18nService, TranslatePipe } from '../../core/i18n';
 import { CategoryDto } from '../../core/models/category.model';
 import { ProblemDetails } from '../../core/models/common.model';
 import {
@@ -55,6 +55,7 @@ export class CategoriesPage implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nService);
 
   private activeLoadSub?: Subscription;
 
@@ -181,10 +182,13 @@ export class CategoriesPage implements OnInit {
         width: '420px',
         maxWidth: '95vw',
         data: {
-          title: 'ยืนยันการลบหมวดหมู่',
-          message: `ต้องการลบหมวดหมู่ "${category.nameTh}" (${category.nameEn}) ใช่หรือไม่? การลบไม่สามารถย้อนกลับได้`,
-          confirmText: 'ลบ',
-          cancelText: 'ยกเลิก',
+          title: this.i18n.t('categories.confirmDeleteTitle'),
+          message: this.i18n.t('categories.confirmDeleteMsg', {
+            nameTh: category.nameTh,
+            nameEn: category.nameEn,
+          }),
+          confirmText: this.i18n.t('common.delete'),
+          cancelText: this.i18n.t('common.cancel'),
           destructive: true,
           icon: 'delete_outline',
         },

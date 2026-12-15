@@ -14,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { CategoryService } from '../../../core/api/category.service';
+import { I18nService, TranslatePipe } from '../../../core/i18n';
 import { CategoryDto } from '../../../core/models/category.model';
 import { ProblemDetails } from '../../../core/models/common.model';
 
@@ -39,6 +40,7 @@ function trimmedRequired(control: AbstractControl<string>): ValidationErrors | n
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    TranslatePipe,
   ],
   templateUrl: './category-dialog.component.html',
   styleUrl: './category-dialog.component.scss',
@@ -48,6 +50,7 @@ export class CategoryDialogComponent {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly categoryService = inject(CategoryService);
   private readonly dialogRef = inject(MatDialogRef<CategoryDialogComponent, CategoryDto>);
+  private readonly i18n = inject(I18nService);
 
   protected readonly data = inject<CategoryDialogData>(MAT_DIALOG_DATA);
   protected readonly isEdit = this.data.mode === 'edit';
@@ -111,7 +114,7 @@ export class CategoryDialogComponent {
 
   private handleSubmitError(err: unknown): void {
     if (!(err instanceof HttpErrorResponse)) {
-      this.submitError.set('เกิดข้อผิดพลาดในการบันทึกหมวดหมู่ กรุณาลองใหม่อีกครั้ง');
+      this.submitError.set(this.i18n.t('categoryDialog.unexpectedError'));
       return;
     }
 
@@ -130,7 +133,7 @@ export class CategoryDialogComponent {
 
     if (!mappedToField) {
       this.submitError.set(
-        problem?.detail ?? problem?.title ?? 'ไม่สามารถบันทึกหมวดหมู่ได้ กรุณาลองใหม่อีกครั้ง',
+        problem?.detail ?? problem?.title ?? this.i18n.t('categoryDialog.saveError'),
       );
     }
   }

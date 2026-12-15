@@ -11,13 +11,13 @@
 
 <mat-dialog-actions align="end">
   <button mat-button [mat-dialog-close]="false">
-    {{ data.cancelText ?? 'ยกเลิก' }}
+    {{ data.cancelText ?? ('common.cancel' | t) }}
   </button>
   <button
     mat-flat-button
     [class.confirm-dialog__confirm--warn]="data.destructive"
     [mat-dialog-close]="true"
   >
-    {{ data.confirmText ?? 'ยืนยัน' }}
+    {{ data.confirmText ?? ('common.confirm' | t) }}
   </button>
 </mat-dialog-actions>

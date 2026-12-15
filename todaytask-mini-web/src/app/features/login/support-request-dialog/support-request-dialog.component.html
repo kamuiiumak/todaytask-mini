@@ -3,8 +3,8 @@
     <mat-icon>support_agent</mat-icon>
   </span>
   <div>
-    <h2 class="support-dialog__title">ศูนย์ช่วยเหลือ / แจ้งลืมรหัสผ่าน</h2>
-    <p class="support-dialog__subtitle">ส่งคำขอแจ้งเตือนไปยังผู้ดูแลระบบ (Admin) เพื่อตรวจสอบและช่วยแก้ไข</p>
+    <h2 class="support-dialog__title">{{ 'supportDialog.title' | t }}</h2>
+    <p class="support-dialog__subtitle">{{ 'supportDialog.subtitle' | t }}</p>
   </div>
 </div>
 
@@ -13,9 +13,15 @@
     <div class="support-dialog__success" role="status">
       <mat-icon aria-hidden="true">check_circle</mat-icon>
       <div>
-        <p class="support-dialog__success-title">{{ successMsg }}</p>
+        <p class="support-dialog__success-title">
+          {{ i18n.isEnglish() ? ('supportDialog.successTitle' | t) : successMsg }}
+        </p>
         <p class="support-dialog__success-sub">
-          เมื่อผู้ดูแลระบบ (Admin) อนุมัติคำขอแล้ว คุณจะสามารถเข้าสู่ระบบด้วยรหัสผ่านใหม่ที่ตั้งไว้ได้ทันที
+          {{
+            (submittedType() === 'forgot_password'
+              ? 'supportDialog.successSubForgot'
+              : 'supportDialog.successSubGeneral') | t
+          }}
         </p>
       </div>
     </div>
@@ -34,26 +40,26 @@
       (ngSubmit)="submit()"
     >
       <mat-form-field appearance="outline" class="support-dialog__field">
-        <mat-label>ชื่อผู้ใช้ (Username)</mat-label>
+        <mat-label>{{ 'supportDialog.usernameLabel' | t }}</mat-label>
         <input
           matInput
           formControlName="username"
-          placeholder="กรอกชื่อผู้ใช้ที่ต้องการให้ช่วยเหลือ"
+          [placeholder]="'supportDialog.usernamePlaceholder' | t"
         />
         <mat-icon matPrefix aria-hidden="true">person_outline</mat-icon>
         @if (form.controls.username.hasError('required')) {
-          <mat-error>กรุณาระบุชื่อผู้ใช้</mat-error>
+          <mat-error>{{ 'supportDialog.usernameRequired' | t }}</mat-error>
         } @else if (form.controls.username.hasError('maxlength')) {
-          <mat-error>ชื่อผู้ใช้ต้องยาวไม่เกิน 50 ตัวอักษร</mat-error>
+          <mat-error>{{ 'supportDialog.usernameMax' | t }}</mat-error>
         } @else if (form.controls.username.errors?.['serverError']) {
           <mat-error>{{ form.controls.username.errors?.['serverError'] }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="support-dialog__field">
-        <mat-label>ประเภทคำขอ</mat-label>
+        <mat-label>{{ 'supportDialog.requestTypeLabel' | t }}</mat-label>
         <mat-select formControlName="requestType">
-          @for (opt of requestTypeOptions; track opt.value) {
+          @for (opt of requestTypeOptions(); track opt.value) {
             <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
           }
         </mat-select>
@@ -64,38 +70,38 @@
 
       @if (form.controls.requestType.value === 'forgot_password') {
         <mat-form-field appearance="outline" class="support-dialog__field">
-          <mat-label>รหัสผ่านใหม่ที่ต้องการเปลี่ยน</mat-label>
+          <mat-label>{{ 'supportDialog.requestedPwLabel' | t }}</mat-label>
           <input
             matInput
             [type]="hidePassword() ? 'password' : 'text'"
             formControlName="requestedPassword"
             autocomplete="new-password"
-            placeholder="อย่างน้อย 8 ตัวอักษร"
+            [placeholder]="'supportDialog.requestedPwPlaceholder' | t"
           />
           <mat-icon matPrefix aria-hidden="true">lock_outline</mat-icon>
           <button
             mat-icon-button
             matSuffix
             type="button"
-            [attr.aria-label]="hidePassword() ? 'แสดงรหัสผ่านใหม่' : 'ซ่อนรหัสผ่านใหม่'"
+            [attr.aria-label]="(hidePassword() ? 'resetPwDialog.showNewAria' : 'resetPwDialog.hideNewAria') | t"
             (click)="togglePassword()"
           >
             <mat-icon>{{ hidePassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
           </button>
           @if (form.controls.requestedPassword.hasError('required')) {
-            <mat-error>กรุณาระบุรหัสผ่านใหม่ที่ต้องการเปลี่ยน</mat-error>
+            <mat-error>{{ 'supportDialog.requestedPwRequired' | t }}</mat-error>
           } @else if (
             form.controls.requestedPassword.hasError('minlength') ||
             form.controls.requestedPassword.hasError('maxlength')
           ) {
-            <mat-error>รหัสผ่านใหม่ต้องมีความยาว 8-100 ตัวอักษร</mat-error>
+            <mat-error>{{ 'supportDialog.requestedPwLength' | t }}</mat-error>
           } @else if (form.controls.requestedPassword.errors?.['serverError']) {
             <mat-error>{{ form.controls.requestedPassword.errors?.['serverError'] }}</mat-error>
           }
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="support-dialog__field">
-          <mat-label>ยืนยันรหัสผ่านใหม่</mat-label>
+          <mat-label>{{ 'supportDialog.confirmPwLabel' | t }}</mat-label>
           <input
             matInput
             [type]="hideConfirm() ? 'password' : 'text'"
@@ -107,44 +113,44 @@
             mat-icon-button
             matSuffix
             type="button"
-            [attr.aria-label]="hideConfirm() ? 'แสดงการยืนยันรหัสผ่าน' : 'ซ่อนการยืนยันรหัสผ่าน'"
+            [attr.aria-label]="(hideConfirm() ? 'resetPwDialog.showConfirmAria' : 'resetPwDialog.hideConfirmAria') | t"
             (click)="toggleConfirm()"
           >
             <mat-icon>{{ hideConfirm() ? 'visibility_off' : 'visibility' }}</mat-icon>
           </button>
           @if (form.controls.confirmPassword.hasError('required')) {
-            <mat-error>กรุณายืนยันรหัสผ่านใหม่</mat-error>
+            <mat-error>{{ 'supportDialog.confirmPwRequired' | t }}</mat-error>
           } @else if (form.controls.confirmPassword.hasError('mismatch')) {
-            <mat-error>รหัสผ่านทั้งสองช่องไม่ตรงกัน</mat-error>
+            <mat-error>{{ 'supportDialog.confirmPwMismatch' | t }}</mat-error>
           }
         </mat-form-field>
       }
 
       <mat-form-field appearance="outline" class="support-dialog__field">
-        <mat-label>ช่องทางติดต่อกลับ (ไม่บังคับ)</mat-label>
+        <mat-label>{{ 'supportDialog.contactLabel' | t }}</mat-label>
         <input
           matInput
           formControlName="contactInfo"
-          placeholder="เช่น เบอร์ภายใน 1204, Line ID หรืออีเมล"
+          [placeholder]="'supportDialog.contactPlaceholder' | t"
         />
         <mat-icon matPrefix aria-hidden="true">contact_phone</mat-icon>
         @if (form.controls.contactInfo.hasError('maxlength')) {
-          <mat-error>ช่องทางติดต่อกลับต้องยาวไม่เกิน 120 ตัวอักษร</mat-error>
+          <mat-error>{{ 'supportDialog.contactMax' | t }}</mat-error>
         } @else if (form.controls.contactInfo.errors?.['serverError']) {
           <mat-error>{{ form.controls.contactInfo.errors?.['serverError'] }}</mat-error>
         }
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="support-dialog__field">
-        <mat-label>รายละเอียดเพิ่มเติม (ไม่บังคับ)</mat-label>
+        <mat-label>{{ 'supportDialog.messageLabel' | t }}</mat-label>
         <textarea
           matInput
           rows="3"
           formControlName="message"
-          placeholder="ระบุอาการหรือข้อความถึงผู้ดูแลระบบ"
+          [placeholder]="'supportDialog.messagePlaceholder' | t"
         ></textarea>
         @if (form.controls.message.hasError('maxlength')) {
-          <mat-error>รายละเอียดเพิ่มเติมต้องยาวไม่เกิน 500 ตัวอักษร</mat-error>
+          <mat-error>{{ 'supportDialog.messageMax' | t }}</mat-error>
         } @else if (form.controls.message.errors?.['serverError']) {
           <mat-error>{{ form.controls.message.errors?.['serverError'] }}</mat-error>
         }
@@ -155,9 +161,9 @@
 
 <mat-dialog-actions align="end">
   @if (submittedMessage()) {
-    <button mat-flat-button type="button" (click)="closeSuccess()">ปิดหน้าต่าง</button>
+    <button mat-flat-button type="button" (click)="closeSuccess()">{{ 'supportDialog.closeWindow' | t }}</button>
   } @else {
-    <button mat-button type="button" mat-dialog-close [disabled]="submitting()">ยกเลิก</button>
+    <button mat-button type="button" mat-dialog-close [disabled]="submitting()">{{ 'common.cancel' | t }}</button>
     <button
       mat-flat-button
       type="submit"
@@ -167,7 +173,7 @@
       @if (submitting()) {
         <mat-spinner diameter="18" class="support-dialog__spinner" />
       }
-      <span>ส่งคำขอถึงผู้ดูแลระบบ</span>
+      <span>{{ 'supportDialog.submit' | t }}</span>
     </button>
   }
 </mat-dialog-actions>
